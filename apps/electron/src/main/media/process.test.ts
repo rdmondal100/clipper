@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { runTool } from "./process";
+
+// node itself stands in for ffmpeg, so these run on every machine
+const NODE = process.execPath;
+
+describe("runTool", () => {
+  it("returns stdout, stderr and the exit code", async () => {
+    const result = await runTool(NODE, ["-e", "process.stdout.write('আলোচনা out'); process.stderr.write('err'); process.exit(3)"]);
+    expect(result).toEqual({ exitCode: 3, stdout: "আলোচনা out", stderr: "err" });
+  });
+
+  it("hands stdout over line by line when asked, including a last line without a newline", async () => {
+    const lines: string[] = [];
+    const result = await runTool(NODE, ["-e", "process.stdout.write('a=1\\r\\nb=2\\nc=3')"], { onStdoutLine: (line) => lines.push(line) });
+    expect(lines).toEqual(["a=1", "b=2", "c=3"]);
+    expect(result.stdout).toBe("");
+  });
+
+  it("keeps only the tail of stderr", async () => {
+    const result = await runTool(NODE, ["-e", "process.stderr.write('x'.repeat(5000) + 'END')"], { stderrLimit: 10 });
+    expect(result.stderr).toBe("xxxxxxxEND");
+  });
+
+  it("kills the process on abort and rejects only after it has exited", async () => {
+    const controller = new AbortController();
+    const started = Date.now();
+    const running = runTool(NODE, ["-e", "setInterval(() => {}, 1000)"], { signal: controller.signal });
+    setTimeout(() => controller.abort(), 200);
+    await expect(running).rejects.toMatchObject({ name: "AbortError" });
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  it("rejects at once when the signal is already aborted", async () => {
+    await expect(runTool(NODE, ["-e", ""], { signal: AbortSignal.abort() })).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("names a binary that can't start without its full path", async () => {
+    const error = await runTool("C:/nowhere/ffprobe-missing.exe", []).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe("Could not start ffprobe-missing.exe (ENOENT)");
+  });
+});

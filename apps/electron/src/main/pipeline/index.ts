@@ -1,6 +1,7 @@
 import type { Preset } from "@shared/schemas";
 import type { StructuredAI, Transcriber } from "../ai/types";
 import type { Bins } from "../media";
+import { createIngestStage } from "./ingest";
 import type { Logger } from "./log";
 import { createRunner } from "./runner";
 import type { Stage } from "./stage";
@@ -17,10 +18,10 @@ type PipelineDeps = {
 };
 
 // add each stage here when its spec is Done, in STAGE_ORDER:
-// createIngestStage, createTranscribeStage, createSegmentStage, createHighlightsStage,
+// createTranscribeStage, createSegmentStage, createHighlightsStage,
 // createSnapStage, createReframeStage, createCaptionsStage, createRenderStage
-function buildStages(_deps: PipelineDeps): Stage[] {
-  return [];
+function buildStages(deps: PipelineDeps): Stage[] {
+  return [createIngestStage({ bins: deps.bins })];
 }
 
 function createPipeline(deps: PipelineDeps) {

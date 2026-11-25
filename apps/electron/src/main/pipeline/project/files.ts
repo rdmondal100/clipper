@@ -50,6 +50,11 @@ async function writeJsonAtomic(path: string, data: object, deps: { fs?: AtomicFs
   }
 }
 
+// moves a finished .tmp output into place (ffmpeg writes media files to <file>.tmp, SPEC-030)
+async function replaceFile(from: string, to: string) {
+  await renameWithRetry(nodeAtomicFs, from, to);
+}
+
 // SPEC-010 R5: a missing or invalid file reads as undefined, so the stage that owns it reruns
 async function readJsonFile<T>(path: string, schema: z.ZodType<T>, log: Logger): Promise<T | undefined> {
   let text: string;
@@ -84,5 +89,5 @@ async function removeTmpFiles(dir: string) {
   return leftovers.length;
 }
 
-export { errorCode, nodeAtomicFs, readJsonFile, removeTmpFiles, writeJsonAtomic };
+export { errorCode, nodeAtomicFs, readJsonFile, removeTmpFiles, replaceFile, writeJsonAtomic };
 export type { AtomicFs };

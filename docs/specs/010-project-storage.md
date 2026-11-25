@@ -113,12 +113,11 @@ API (`src/main/pipeline/project/index.ts`, no Electron):
   and R7 (with `clipId` the record goes under `clips[clipId][stage]`). Outputs must be relative to
   the project folder.
 - `checkSource(paths, project)` → `{ ok: true } | { ok: false, status: "sourceMissing", reason: "missing" | "changed" }`
-  and `sourceFilePath(paths, project)` (what ingest should read). Nothing calls `checkSource` yet:
-  SPEC-020/030 must decide whether the runner or the ingest stage refuses to run on
-  `sourceMissing` (neither spec says so today).
+  and `sourceFilePath(paths, project)` (what ingest reads). The runner calls `checkSource` before any stage with `readsSource`
+  (SPEC-020 R11).
 - `checkFreeSpace(dir, durationSec, { statfs? })` → `{ enough, freeBytes, neededBytes }`, with
-  `estimateNeededBytes`. "GB" is GiB (1024³, like Explorer). Needs the duration, so the caller runs
-  it once the probe is known (SPEC-030 / SPEC-140).
+  `estimateNeededBytes`. "GB" is GiB (1024³, like Explorer). Needs the duration, so ingest runs it
+  right after probing and logs a warning (SPEC-030); the app's continue/cancel prompt is SPEC-140's.
 
 Gotchas and decisions:
 

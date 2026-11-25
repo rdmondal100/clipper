@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { ManifestSchema, ProjectSchema } from "@shared/schemas";
 import type { StageName } from "@shared/schemas";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createPipeline } from "../../src/main/pipeline";
 import type { Pipeline, PipelineDeps } from "../../src/main/pipeline";
 import { silentLogger } from "../../src/main/pipeline/log";
 import { createProject, emptyManifest, readJsonFile, writeJsonAtomic } from "../../src/main/pipeline/project";
@@ -88,7 +89,8 @@ async function run(argv: string[], options: Partial<Pick<CliDeps, "createPipelin
     env: { CLIPPER_BIN_DIR: binDir },
     signal: options.signal ?? new AbortController().signal,
     reporter,
-    createPipeline: options.createPipeline,
+    // project handling is tested without stages; the real pipeline needs real binaries and a real video
+    createPipeline: options.createPipeline ?? withStages([]),
   });
   return { code, out, err, text: [...out, ...err].join("\n") };
 }
@@ -187,6 +189,13 @@ describe("runClip with stages", () => {
     expect(result.code).toBe(2);
     expect(result.text).toContain(`Missing ffmpeg${EXE}, ffprobe${EXE} in ${binDir}`);
     expect(result.text).toContain("npm run check:bins");
+    expect(await projectFolders()).toEqual([]);
+  });
+
+  it("uses the real pipeline by default, which starts with ingest and so needs ffmpeg and ffprobe", async () => {
+    const result = await run([`videos/${VIDEO_NAME}`, "--lang", "en"], { createPipeline });
+    expect(result.code).toBe(2);
+    expect(result.text).toContain(`Missing ffmpeg${EXE}, ffprobe${EXE} in ${binDir}`);
     expect(await projectFolders()).toEqual([]);
   });
 

@@ -58,6 +58,27 @@ const ManifestSchema = z.object({
   clips: z.record(z.string(), z.partialRecord(StageNameSchema, StageRecordSchema)),
 });
 
+// SPEC-030: the parts of `ffprobe -show_format -show_streams -of json` that ingest reads
+const FfprobeStreamSchema = z.object({
+  index: z.number().int().nonnegative(),
+  codec_type: z.string().optional(),
+  codec_name: z.string().optional(),
+  width: z.number().int().optional(),
+  height: z.number().int().optional(),
+  avg_frame_rate: z.string().optional(),
+  r_frame_rate: z.string().optional(),
+  sample_rate: z.string().optional(), // ffprobe prints it as a string
+  channels: z.number().int().optional(),
+  disposition: z.object({ default: z.number().optional(), attached_pic: z.number().optional() }).optional(),
+  tags: z.record(z.string(), z.string()).optional(),
+  side_data_list: z.array(z.object({ side_data_type: z.string().optional(), rotation: z.number().optional() })).optional(),
+});
+
+const FfprobeOutputSchema = z.object({
+  streams: z.array(FfprobeStreamSchema),
+  format: z.object({ format_name: z.string(), duration: z.string().optional() }),
+});
+
 // SPEC-030: media/probe.json
 const ProbeSchema = z.object({
   schemaVersion: z.literal(1),
@@ -65,13 +86,15 @@ const ProbeSchema = z.object({
   container: z.string(),
   sizeBytes: z.number().int().nonnegative(),
   video: z.object({
+    streamIndex: z.number().int().nonnegative(), // the stream ingest used; render maps the same one
     width: z.number().int().positive(), // displayed size, rotation applied
     height: z.number().int().positive(),
-    fps: z.number().positive(),
+    fps: z.number().positive(), // average frame rate
     codec: z.string(),
-    rotation: z.number(),
+    rotation: z.number().int().min(0).max(359), // display-matrix degrees counter-clockwise, as ffprobe reports
   }),
   audio: z.object({
+    streamIndex: z.number().int().nonnegative(),
     codec: z.string(),
     sampleRate: z.number().int().positive(),
     channels: z.number().int().positive(),
@@ -218,6 +241,7 @@ type StageName = z.infer<typeof StageNameSchema>;
 type StageRecord = z.infer<typeof StageRecordSchema>;
 type Manifest = z.infer<typeof ManifestSchema>;
 type Probe = z.infer<typeof ProbeSchema>;
+type FfprobeOutput = z.infer<typeof FfprobeOutputSchema>;
 type Loudness = z.infer<typeof LoudnessSchema>;
 type Word = z.infer<typeof WordSchema>;
 type Transcript = z.infer<typeof TranscriptSchema>;
@@ -235,6 +259,7 @@ export {
   CandidatesSchema,
   ClipSchema,
   ClipsSchema,
+  FfprobeOutputSchema,
   LanguageCodeSchema,
   LlmCandidateSchema,
   LoudnessSchema,
@@ -258,6 +283,7 @@ export type {
   Candidate,
   Candidates,
   Clip,
+  FfprobeOutput,
   LlmCandidate,
   Loudness,
   Manifest,

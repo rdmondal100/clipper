@@ -14,6 +14,7 @@ fixtures/
     lecture-music.mp4       3–5 min, music intro       ┘
     <name>.reference.txt    hand-corrected 2-minute reference transcript (SPEC-180)
   recorded/
+    ffprobe/                real ffprobe JSON, file name replaced (SPEC-030 parser tests)
     transcribe/             recorded cloud transcription responses (SPEC-040 tests)
     llm/                    recorded LLM responses per language (SPEC-060 tests, --replay-llm)
     faces/                  recorded face detections (SPEC-080 tests)

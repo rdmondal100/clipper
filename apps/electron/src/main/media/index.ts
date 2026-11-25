@@ -1,8 +1,8 @@
 // thin, typed wrappers around the command-line tools, used by pipeline stages (no Electron here):
+//   process.ts              spawn with cancel (signal) and streamed stdout
 //   ffmpeg.ts / ffprobe.ts  SPEC-030, SPEC-100  (progress via -progress pipe:1, cancel via signal)
-//   whisper.ts              SPEC-040
-//   ytdlp.ts                SPEC-190
-// Not built yet; add execa when you start SPEC-030.
+//   whisper.ts              SPEC-040 (not built yet)
+//   ytdlp.ts                SPEC-190 (not built yet)
 
 type Bins = {
   ffmpeg: string;
@@ -11,4 +11,10 @@ type Bins = {
   ytDlp: string;
 };
 
+export { createProgressReader, isDiskFull, runFfmpeg } from "./ffmpeg";
+export type { FfmpegOptions, FfmpegResult } from "./ffmpeg";
+export { parseFrameRate, parseProbe, probeMedia } from "./ffprobe";
+export type { ProbeInfo, ProbeResult } from "./ffprobe";
+export { runTool } from "./process";
+export type { ToolOptions, ToolResult } from "./process";
 export type { Bins };
