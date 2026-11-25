@@ -9,6 +9,7 @@ import type { Pipeline, PipelineDeps } from "../../src/main/pipeline";
 import { createProject, projectPaths, readManifest, readProject } from "../../src/main/pipeline/project";
 import type { ProjectPaths } from "../../src/main/pipeline/project";
 import { stageIndex } from "../../src/main/pipeline/stage";
+import { resolveBinDir } from "../bins/binDir";
 import type { ClipArgs, ClipTarget, TranscriberKind } from "./args";
 import type { CliResult, Reporter } from "./output";
 
@@ -104,7 +105,7 @@ function badArgs(reporter: Reporter, message: string) {
 // returns the exit code (R4); throws only on unexpected errors, which the entry point turns into 1
 async function runClip(args: ClipArgs, deps: CliDeps): Promise<number> {
   const { reporter, signal } = deps;
-  const binDir = deps.env.CLIPPER_BIN_DIR ? resolve(deps.cwd, deps.env.CLIPPER_BIN_DIR) : join(deps.appDir, "resources", "bin", "win-x64");
+  const binDir = resolveBinDir(deps);
   const projectsRoot = args.projectsDir === undefined ? join(deps.appDir, ".projects") : resolve(deps.cwd, args.projectsDir);
 
   const pipeline = (deps.createPipeline ?? createPipeline)({

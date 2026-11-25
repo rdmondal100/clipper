@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "clip": "tsx --tsconfig tsconfig.node.json scripts/clip.ts",
-    "check:bins": "node scripts/check-bins.mjs"
+    "check:bins": "tsx --tsconfig tsconfig.node.json scripts/check-bins.ts"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

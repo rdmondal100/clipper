@@ -33,7 +33,7 @@ Any real feature. No database yet (SPEC-120), no AI packages yet (SPEC-110).
   provider configs), `media/index.ts` (`Bins`).
 - `src/main/pipeline/noElectron.test.ts`, the ADR-0002 guard (covers `pipeline/`, `ai/`, `media/`).
 - `src/shared/languages.ts` + tests (SPEC-001 reference implementation).
-- `scripts/check-bins.mjs` (SPEC-170 M0, working) and `scripts/clip.ts` (SPEC-160: argument
+- `scripts/check-bins.mjs` (SPEC-170 M0, working; now `scripts/check-bins.ts`) and `scripts/clip.ts` (SPEC-160: argument
   parsing and validation work; the run itself waits for SPEC-010/020).
 - A placeholder `resources/icon.png` and `resources/presets.json` (limits unverified).
 
