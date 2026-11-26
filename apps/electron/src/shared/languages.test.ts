@@ -30,6 +30,7 @@ describe("LANGUAGES registry", () => {
       expect(info.charsPerToken).toBeGreaterThan(0);
       expect(info.whisperPrompt.length).toBeGreaterThan(0);
       expect(info.continuationWords.length).toBeGreaterThan(0);
+      expect(Array.isArray(info.abbreviations)).toBe(true);
     }
   });
 
@@ -141,5 +142,18 @@ describe("isSentenceEnd", () => {
     expect(isSentenceEnd('great!"', "en")).toBe(true);
     expect(isSentenceEnd("কেন?", "bn")).toBe(true);
     expect(isSentenceEnd("আমি", "bn")).toBe(false);
+  });
+
+  it("doesn't end an English sentence at a registry abbreviation", () => {
+    for (const word of ["Dr.", "Mr.", "mrs.", "Ms.", "Prof.", "vs.", "e.g.", "i.e.", "(e.g."]) expect(isSentenceEnd(word, "en")).toBe(false);
+    expect(isSentenceEnd("doctor.", "en")).toBe(true);
+    expect(isSentenceEnd("Dr!", "en")).toBe(true);
+  });
+
+  it("ends bn and hi sentences at a full stop too", () => {
+    expect(isSentenceEnd("বলব.", "bn")).toBe(true);
+    expect(isSentenceEnd("करेंगे.", "hi")).toBe(true);
+    expect(isSentenceEnd("বলব॥", "bn")).toBe(true);
+    expect(isSentenceEnd("करेंगे॥", "hi")).toBe(true);
   });
 });

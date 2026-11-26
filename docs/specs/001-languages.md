@@ -37,6 +37,7 @@ other file branches on language codes.
 | `whisperPrompt` (evaluate in SPEC-180) | আজকের আলোচনায় আমরা কথা বলব। | Today we're going to talk about this. | आज की चर्चा में हम बात करेंगे। |
 | `continuationWords` (SPEC-070) | আর, কিন্তু, তো, তাহলে, মানে | and, but, so, because, then | और, लेकिन, तो, क्योंकि, मतलब |
 | `hallucinations` (SPEC-040) | (fill from SPEC-180 findings) | Thank you for watching. / Subtitles by | (fill from SPEC-180 findings) |
+| `abbreviations` (SPEC-050: a `.` here is not a sentence end) | (none yet) | Mr. Mrs. Ms. Dr. Prof. vs. e.g. i.e. | (none yet) |
 
 Helpers exported from the same file:
 
@@ -68,7 +69,8 @@ Helpers exported from the same file:
   क्ष, श्र must stay whole. Style changes (caption highlight colour) happen only between words.
 - R7. Lengths shown to users or enforced on titles/hooks are counted in graphemes, not UTF-16 units.
 - R8. Sentence ends: `।` and `॥` for bn and hi, plus `? !` and `.` (Whisper sometimes writes `.`
-  in Bangla/Hindi). English uses `. ? ! …`.
+  in Bangla/Hindi). English uses `. ? ! …`. A word in the registry's `abbreviations` (compared
+  without case, e.g. `Dr.`) does not end a sentence.
 - R9. Digits are kept as transcribed (Bangla ০–৯, Devanagari ०–९ or Latin). No conversion in v1.
 
 **Code-mixing (Banglish, Hinglish)**
@@ -125,7 +127,7 @@ M0 (registry and helpers — done in the starter):
 Later (checked in the specs that use them):
 
 - [x] Transcription passes the language explicitly (SPEC-040).
-- [ ] Segmenting splits on `।` (SPEC-050).
+- [x] Segmenting splits on `।` (SPEC-050).
 - [ ] Titles/hooks come back in the project's script for all three fixtures (SPEC-060).
 - [ ] Mixed-script caption line renders correctly in all three fonts (SPEC-090).
 - [ ] Renderer sets `lang` on transcript text (SPEC-150).

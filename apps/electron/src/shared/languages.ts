@@ -28,6 +28,7 @@ type LanguageInfo = {
   whisperPrompt: string; // nudges Whisper to punctuate (SPEC-040 R2)
   continuationWords: readonly string[]; // clip openings that sound mid-thought (SPEC-070 R5)
   hallucinations: readonly string[]; // phrases Whisper invents in silence (SPEC-040 R8)
+  abbreviations: readonly string[]; // words whose "." is not a sentence end, compared without case (SPEC-050)
 };
 
 const LANGUAGES: Record<LanguageCode, LanguageInfo> = {
@@ -46,6 +47,7 @@ const LANGUAGES: Record<LanguageCode, LanguageInfo> = {
     whisperPrompt: "আজকের আলোচনায় আমরা কথা বলব।",
     continuationWords: ["আর", "কিন্তু", "তো", "তাহলে", "মানে"],
     hallucinations: [], // fill from SPEC-180 findings
+    abbreviations: [], // none seen in Whisper output yet
   },
   en: {
     code: "en",
@@ -62,6 +64,7 @@ const LANGUAGES: Record<LanguageCode, LanguageInfo> = {
     whisperPrompt: "Today we're going to talk about this.",
     continuationWords: ["and", "but", "so", "because", "then"],
     hallucinations: ["Thank you for watching.", "Thanks for watching!", "Subtitles by"],
+    abbreviations: ["Mr.", "Mrs.", "Ms.", "Dr.", "Prof.", "vs.", "e.g.", "i.e."],
   },
   hi: {
     code: "hi",
@@ -78,6 +81,7 @@ const LANGUAGES: Record<LanguageCode, LanguageInfo> = {
     whisperPrompt: "आज की चर्चा में हम बात करेंगे।",
     continuationWords: ["और", "लेकिन", "तो", "क्योंकि", "मतलब"],
     hallucinations: [], // fill from SPEC-180 findings
+    abbreviations: [], // none seen in Whisper output yet
   },
 };
 
@@ -161,11 +165,14 @@ function checkTranscriptScript(text: string, lang: LanguageCode): ScriptCheck {
   return { ok: true };
 }
 
-// a word ends a sentence when its last visible character is one of the language's enders
+// a word ends a sentence when its last visible character is one of the language's enders,
+// unless the word is an abbreviation like "Dr." (SPEC-001 R8)
 function isSentenceEnd(word: string, lang: LanguageCode) {
   const trimmed = word.trim().replace(/["'”’»)\]]+$/u, "");
   const last = trimmed.slice(-1);
-  return last !== "" && LANGUAGES[lang].sentenceEnders.includes(last);
+  if (last === "" || !LANGUAGES[lang].sentenceEnders.includes(last)) return false;
+  const bare = trimmed.replace(/^["'“‘«(\[]+/u, "").toLocaleLowerCase(lang);
+  return !LANGUAGES[lang].abbreviations.some((abbreviation) => abbreviation.toLocaleLowerCase(lang) === bare);
 }
 
 export {
