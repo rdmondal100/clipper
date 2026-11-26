@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, parseClipArgs } from "./args";
+import { DEFAULT_SETTINGS, DEFAULT_TRANSCRIBE_MODEL, DEFAULT_TRANSCRIBE_URL, parseClipArgs } from "./args";
 import type { ClipArgs } from "./args";
 
 function ok(argv: string[]): ClipArgs {
@@ -22,6 +22,9 @@ describe("parseClipArgs", () => {
       to: undefined,
       force: [],
       transcriber: "whisper-local",
+      whisperModel: undefined,
+      transcribeUrl: DEFAULT_TRANSCRIBE_URL,
+      transcribeModel: DEFAULT_TRANSCRIBE_MODEL,
       pending: [],
       json: false,
     });
@@ -94,6 +97,29 @@ describe("parseClipArgs", () => {
   it("checks --transcriber", () => {
     expect(ok(["talk.mp4", "--lang", "en", "--transcriber", "openai-compatible-transcription"]).transcriber).toBe("openai-compatible-transcription");
     expect(error(["talk.mp4", "--lang", "en", "--transcriber", "whisper"])).toMatch(/Unknown --transcriber value "whisper"/);
+  });
+
+  it("reads --whisper-model from the five models Clipper offers", () => {
+    expect(ok(["talk.mp4", "--lang", "bn", "--whisper-model", "large-v3"]).whisperModel).toBe("large-v3");
+    expect(error(["talk.mp4", "--lang", "bn", "--whisper-model", "tiny"])).toBe('Unknown --whisper-model value "tiny". Use one of: base, small, medium, large-v3-turbo, large-v3.');
+  });
+
+  it("reads the cloud transcription URL and model, defaulting to Groq's whisper-large-v3", () => {
+    const cloud = ["talk.mp4", "--lang", "hi", "--transcriber", "openai-compatible-transcription"];
+    expect(ok(cloud)).toMatchObject({ transcribeUrl: "https://api.groq.com/openai/v1", transcribeModel: "whisper-large-v3" });
+    expect(ok([...cloud, "--transcribe-url", "https://api.openai.com/v1", "--transcribe-model", "whisper-1"])).toMatchObject({
+      transcribeUrl: "https://api.openai.com/v1",
+      transcribeModel: "whisper-1",
+    });
+    expect(error([...cloud, "--transcribe-url", "api.openai.com"])).toMatch(/--transcribe-url must be a full URL/);
+    expect(error([...cloud, "--transcribe-url", "ftp://x"])).toContain("must start with https:// or http://");
+  });
+
+  it("refuses the other transcriber's options", () => {
+    expect(error(["talk.mp4", "--lang", "en", "--transcribe-model", "whisper-1"])).toBe("--transcribe-model only applies to --transcriber openai-compatible-transcription.");
+    expect(error(["talk.mp4", "--lang", "en", "--transcriber", "openai-compatible-transcription", "--whisper-model", "small"])).toBe(
+      "--whisper-model only applies to --transcriber whisper-local.",
+    );
   });
 
   it("collects M1 options that nothing uses yet, so the CLI can say so", () => {

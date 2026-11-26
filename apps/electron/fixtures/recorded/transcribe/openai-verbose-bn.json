@@ -1,0 +1,24 @@
+{
+  "task": "transcribe",
+  "language": "bengali",
+  "duration": 6.2,
+  "text": "আজ আমরা ভিডিও বানানো নিয়ে কথা বলব। প্রথমে, একটা ভালো hook দরকার।",
+  "words": [
+    { "word": "আজ", "start": 0.12, "end": 0.4 },
+    { "word": "আমরা", "start": 0.4, "end": 0.78 },
+    { "word": "ভিডিও", "start": 0.78, "end": 1.2 },
+    { "word": "বানানো", "start": 1.2, "end": 1.66 },
+    { "word": "নিয়ে", "start": 1.66, "end": 1.98 },
+    { "word": "কথা", "start": 1.98, "end": 2.3 },
+    { "word": "বলব", "start": 2.3, "end": 2.74 },
+    { "word": "প্রথমে", "start": 3.3, "end": 3.8 },
+    { "word": "একটা", "start": 3.9, "end": 4.2 },
+    { "word": "ভালো", "start": 4.2, "end": 4.56 },
+    { "word": "hook", "start": 4.56, "end": 4.9 },
+    { "word": "দরকার", "start": 4.9, "end": 5.4 }
+  ],
+  "segments": [
+    { "id": 0, "start": 0.0, "end": 2.74, "text": " আজ আমরা ভিডিও বানানো নিয়ে কথা বলব।" },
+    { "id": 1, "start": 3.3, "end": 5.4, "text": " প্রথমে, একটা ভালো hook দরকার।" }
+  ]
+}

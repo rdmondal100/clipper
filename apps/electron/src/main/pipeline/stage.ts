@@ -9,6 +9,7 @@ type StageContext = {
   signal: AbortSignal; // pass to every child process and fetch
   progress: (fraction: number, note?: string) => void; // 0..1 within this stage
   log: Logger;
+  inputHash: string; // R2 hash of this run; keys a stage's own partial cache (SPEC-040 chunks)
 };
 
 // SPEC-020: the contract every stage implements; factories inject dependencies (bins, ai, faces)

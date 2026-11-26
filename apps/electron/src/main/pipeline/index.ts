@@ -5,6 +5,7 @@ import { createIngestStage } from "./ingest";
 import type { Logger } from "./log";
 import { createRunner } from "./runner";
 import type { Stage } from "./stage";
+import { createTranscribeStage } from "./transcribe";
 
 // everything the pipeline needs from outside; main, the worker, the CLI and tests each supply their own
 type PipelineDeps = {
@@ -13,15 +14,14 @@ type PipelineDeps = {
   modelsDir: string;
   presets: Preset[];
   ai?: StructuredAI; // SPEC-110, required from SPEC-060 on
-  transcriber?: Transcriber; // SPEC-040
+  transcriber: Transcriber; // SPEC-040, built from settings with createTranscriber (SPEC-110)
   log: Logger;
 };
 
 // add each stage here when its spec is Done, in STAGE_ORDER:
-// createTranscribeStage, createSegmentStage, createHighlightsStage,
-// createSnapStage, createReframeStage, createCaptionsStage, createRenderStage
+// createSegmentStage, createHighlightsStage, createSnapStage, createReframeStage, createCaptionsStage, createRenderStage
 function buildStages(deps: PipelineDeps): Stage[] {
-  return [createIngestStage({ bins: deps.bins })];
+  return [createIngestStage({ bins: deps.bins }), createTranscribeStage({ transcriber: deps.transcriber })];
 }
 
 function createPipeline(deps: PipelineDeps) {

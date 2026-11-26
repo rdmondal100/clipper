@@ -1,0 +1,26 @@
+{
+  "task": "transcribe",
+  "language": "hindi",
+  "duration": 6.0,
+  "text": "आज हम वीडियो बनाने के बारे में बात करेंगे। पहले, एक अच्छा hook चाहिए।",
+  "words": [
+    { "word": "आज", "start": 0.1, "end": 0.36 },
+    { "word": "हम", "start": 0.36, "end": 0.58 },
+    { "word": "वीडियो", "start": 0.58, "end": 1.0 },
+    { "word": "बनाने", "start": 1.0, "end": 1.4 },
+    { "word": "के", "start": 1.4, "end": 1.52 },
+    { "word": "बारे", "start": 1.52, "end": 1.8 },
+    { "word": "में", "start": 1.8, "end": 1.96 },
+    { "word": "बात", "start": 1.96, "end": 2.24 },
+    { "word": "करेंगे", "start": 2.24, "end": 2.7 },
+    { "word": "पहले", "start": 3.2, "end": 3.6 },
+    { "word": "एक", "start": 3.7, "end": 3.9 },
+    { "word": "अच्छा", "start": 3.9, "end": 4.3 },
+    { "word": "hook", "start": 4.3, "end": 4.66 },
+    { "word": "चाहिए", "start": 4.66, "end": 5.2 }
+  ],
+  "segments": [
+    { "id": 0, "start": 0.0, "end": 2.7, "text": " आज हम वीडियो बनाने के बारे में बात करेंगे।" },
+    { "id": 1, "start": 3.2, "end": 5.2, "text": " पहले, एक अच्छा hook चाहिए।" }
+  ]
+}

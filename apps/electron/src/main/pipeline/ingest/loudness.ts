@@ -113,5 +113,5 @@ function fitLength(dbfs: number[], count: number) {
   return [...dbfs, ...Array.from({ length: count - dbfs.length }, () => SILENCE_DBFS)];
 }
 
-export { computeLoudness, fitLength, SILENCE_DBFS, WINDOW_SEC };
+export { computeLoudness, fitLength, readWavLayout, SILENCE_DBFS, WINDOW_SEC };
 export type { LoudnessOptions };

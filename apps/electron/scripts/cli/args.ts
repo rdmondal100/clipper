@@ -1,7 +1,7 @@
 // SPEC-160: command-line arguments for `npm run clip`. Pure: no file system, no process.
 import { parseArgs } from "node:util";
-import { isLanguageCode, LANGUAGE_CODES } from "@shared/languages";
-import type { LanguageCode } from "@shared/languages";
+import { isLanguageCode, LANGUAGE_CODES, WHISPER_MODELS } from "@shared/languages";
+import type { LanguageCode, WhisperModel } from "@shared/languages";
 import { PresetIdSchema, StageNameSchema } from "@shared/schemas";
 import type { Project, StageName } from "@shared/schemas";
 
@@ -18,6 +18,9 @@ type ClipArgs = {
   to?: StageName;
   force: StageName[];
   transcriber: TranscriberKind;
+  whisperModel?: WhisperModel; // undefined: the language registry's recommendation
+  transcribeUrl: string; // openai-compatible-transcription only
+  transcribeModel: string;
   pending: string[]; // M1 options that were given but have no stage to use them yet
   json: boolean;
 };
@@ -32,9 +35,12 @@ const DEFAULT_SETTINGS: Project["settings"] = {
 };
 
 const TRANSCRIBERS: readonly TranscriberKind[] = ["whisper-local", "openai-compatible-transcription"];
+// Groq's OpenAI-compatible endpoint: fast, supports bn/hi and word timestamps
+const DEFAULT_TRANSCRIBE_URL = "https://api.groq.com/openai/v1";
+const DEFAULT_TRANSCRIBE_MODEL = "whisper-large-v3";
 const SETTING_OPTIONS = ["clips", "min", "max", "preset"] as const;
 // accepted now so scripts don't break later; drop one from this list when its spec wires it up
-const PENDING_OPTIONS = ["llm", "llm-url", "context", "whisper-model", "replay-llm"] as const;
+const PENDING_OPTIONS = ["llm", "llm-url", "context", "replay-llm"] as const;
 
 const USAGE = `Usage: npm run clip -- <video> --lang ${LANGUAGE_CODES.join("|")} [options]
        npm run clip -- --project <id> [options]
@@ -50,8 +56,11 @@ const USAGE = `Usage: npm run clip -- <video> --lang ${LANGUAGE_CODES.join("|")}
   --llm <kind:model>     e.g. ollama:<model>
   --llm-url <url>        base URL for ollama / openai-compatible
   --context <tokens>     LLM context size
-  --transcriber <kind>   ${TRANSCRIBERS.join(" | ")}
-  --whisper-model <name> default from the language registry
+  --transcriber <kind>   ${TRANSCRIBERS.join(" | ")} (default whisper-local)
+  --whisper-model <name> ${WHISPER_MODELS.join(" | ")}; default from the language registry
+  --transcribe-url <url> cloud transcription base URL, default ${DEFAULT_TRANSCRIBE_URL}
+  --transcribe-model <m> cloud transcription model, default ${DEFAULT_TRANSCRIBE_MODEL}
+                         (the key comes from CLIPPER_TRANSCRIBE_KEY)
   --replay-llm <dir>     replay recorded LLM responses
   --json                 JSON lines instead of text
 
@@ -72,6 +81,8 @@ const OPTIONS = {
   context: { type: "string" },
   transcriber: { type: "string" },
   "whisper-model": { type: "string" },
+  "transcribe-url": { type: "string" },
+  "transcribe-model": { type: "string" },
   "replay-llm": { type: "string" },
   json: { type: "boolean", default: false },
   help: { type: "boolean", short: "h", default: false },
@@ -92,6 +103,32 @@ function parseOne<T extends string>(option: string, value: string, allowed: read
   const item = value.trim();
   if (!(allowed as readonly string[]).includes(item)) throw new ArgError(`Unknown --${option} value "${value}". Use one of: ${allowed.join(", ")}.`);
   return item as T;
+}
+
+function parseUrl(value: string) {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new ArgError(`--transcribe-url must be a full URL like ${DEFAULT_TRANSCRIBE_URL}, got "${value}".`);
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new ArgError(`--transcribe-url must start with https:// or http://, got "${value}".`);
+  return value;
+}
+
+// each transcriber has its own options; giving the other one's is a mistake worth flagging
+function parseTranscription(values: { transcriber?: string; "whisper-model"?: string; "transcribe-url"?: string; "transcribe-model"?: string }) {
+  const transcriber = values.transcriber === undefined ? "whisper-local" : parseOne("transcriber", values.transcriber, TRANSCRIBERS);
+  const local = transcriber === "whisper-local";
+  const wrong = local ? (["transcribe-url", "transcribe-model"] as const) : (["whisper-model"] as const);
+  const given = wrong.filter((option) => values[option] !== undefined);
+  if (given.length > 0) throw new ArgError(`${given.map((option) => `--${option}`).join(", ")} only applies to --transcriber ${local ? "openai-compatible-transcription" : "whisper-local"}.`);
+  return {
+    transcriber,
+    whisperModel: values["whisper-model"] === undefined ? undefined : parseOne("whisper-model", values["whisper-model"], WHISPER_MODELS),
+    transcribeUrl: values["transcribe-url"] === undefined ? DEFAULT_TRANSCRIBE_URL : parseUrl(values["transcribe-url"]),
+    transcribeModel: values["transcribe-model"]?.trim() || DEFAULT_TRANSCRIBE_MODEL,
+  };
 }
 
 function parseSeconds(option: string, value: string) {
@@ -163,7 +200,7 @@ function parseOrThrow(argv: string[]): ParsedArgs {
       projectsDir: values["projects-dir"],
       to: values.to === undefined ? undefined : parseOne("to", values.to, StageNameSchema.options),
       force: values.force === undefined ? [] : parseList("force", values.force, StageNameSchema.options),
-      transcriber: values.transcriber === undefined ? "whisper-local" : parseOne("transcriber", values.transcriber, TRANSCRIBERS),
+      ...parseTranscription(values),
       pending: PENDING_OPTIONS.filter((option) => values[option] !== undefined).map((option) => `--${option}`),
       json: values.json,
     },
@@ -180,5 +217,5 @@ function parseClipArgs(argv: string[]): ParsedArgs {
   }
 }
 
-export { DEFAULT_SETTINGS, parseClipArgs, USAGE };
+export { DEFAULT_SETTINGS, DEFAULT_TRANSCRIBE_MODEL, DEFAULT_TRANSCRIBE_URL, parseClipArgs, USAGE };
 export type { ClipArgs, ClipTarget, ParsedArgs, TranscriberKind };

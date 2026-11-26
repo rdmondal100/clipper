@@ -15,7 +15,9 @@ fixtures/
     <name>.reference.txt    hand-corrected 2-minute reference transcript (SPEC-180)
   recorded/
     ffprobe/                real ffprobe JSON, file name replaced (SPEC-030 parser tests)
-    transcribe/             recorded cloud transcription responses (SPEC-040 tests)
+    transcribe/             SPEC-040 tests: whisper-cli-1.9.5-en.json is real whisper-cli -ojf
+                            output (base model, TTS sample); openai-verbose-*.json follow OpenAI's
+                            documented verbose_json shape (hand-written, not captured live yet)
     llm/                    recorded LLM responses per language (SPEC-060 tests, --replay-llm)
     faces/                  recorded face detections (SPEC-080 tests)
 ```

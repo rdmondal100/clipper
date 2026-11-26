@@ -12,7 +12,9 @@ function projectPaths(dir: string) {
     proxy: join(dir, "media", "proxy_480p.mp4"),
     loudness: join(dir, "media", "loudness.json"),
     transcript: join(dir, "stages", "transcript.json"),
+    transcribeChunks: join(dir, "stages", "transcribe-chunks"),
     transcribeChunk: (index: number) => join(dir, "stages", "transcribe-chunks", `${String(index).padStart(2, "0")}.json`),
+    transcribeAudio: (label: string) => join(dir, "stages", "transcribe-chunks", `${label}.wav.tmp`), // a slice, removed after use
     segments: join(dir, "stages", "segments.json"),
     candidates: join(dir, "stages", "candidates.json"),
     clips: join(dir, "stages", "clips.json"),

@@ -48,6 +48,15 @@ models/ (outside resources, in userData in production; resources/models in dev, 
 - `fetch-binaries.mjs` downloads pinned versions and verifies SHA-256 before `dist:win`.
 - Auto-update with electron-updater; yt-dlp updated separately (`yt-dlp -U` on demand).
 - Whisper models are downloaded in onboarding (SPEC-155), not bundled.
+- **whisper-cli must get a UTF-8 code page** (found in SPEC-040, R11): the 1.9.5 Windows build reads
+  its arguments in the ANSI code page, so Bangla/Hindi paths and the bn/hi `--prompt` arrive as `?`.
+  Its embedded manifest only has the UAC part, so a side-by-side `.manifest` file is ignored.
+  Replacing the embedded manifest with one that adds
+  `<activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>`
+  fixes both (Windows 10 1903+), tested on a copy:
+  `mt.exe -nologo -manifest utf8.manifest "-outputresource:whisper-cli.exe;#1"` (Windows SDK). Do it in
+  `fetch-binaries.mjs` after the SHA-256 check (or build whisper.cpp with the manifest), and record
+  the new hash. Until then the transcribe stage skips non-ASCII prompts with a warning.
 
 ## Acceptance criteria
 

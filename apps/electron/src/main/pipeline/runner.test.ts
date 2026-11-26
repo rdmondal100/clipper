@@ -158,6 +158,23 @@ describe("caching and resume", () => {
     expect(calls).toEqual([]);
   });
 
+  it("gives each stage the inputHash its manifest record gets, so it can key its own partial cache", async () => {
+    const seen: string[] = [];
+    const transcribe: Overrides = {
+      run: async (ctx) => {
+        seen.push(ctx.inputHash);
+        return defaultRun("transcribe")(ctx);
+      },
+    };
+    ok(await run(createRunner({ stages: fakeStages([], { transcribe }, ["ingest", "transcribe"]), log: silentLogger }), { force: ["transcribe"] }));
+    ok(await run(createRunner({ stages: fakeStages([], { transcribe }, ["ingest", "transcribe"]), log: silentLogger }), { force: ["transcribe"] }));
+    const manifest = await readManifest(paths, silentLogger);
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).toMatch(/^[0-9a-f]{64}$/);
+    expect(seen[1]).toBe(seen[0]); // forcing doesn't change the hash
+    expect(manifest.stages.transcribe?.inputHash).toBe(seen[0]);
+  });
+
   it("reruns a stage whose version was bumped, and everything after it", async () => {
     const calls: string[] = [];
     ok(await run(createRunner({ stages: fakeStages(calls), log: silentLogger })));

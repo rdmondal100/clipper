@@ -2,8 +2,13 @@
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { LANGUAGES } from "@shared/languages";
+import type { LanguageCode } from "@shared/languages";
 import type { Project, StageName } from "@shared/schemas";
+import { createTranscriber } from "../../src/main/ai";
+import type { TranscriptionProviderConfig } from "../../src/main/ai";
 import type { Bins } from "../../src/main/media";
+import { whisperModelPath } from "../../src/main/media/whisper";
 import { createPipeline } from "../../src/main/pipeline";
 import type { Pipeline, PipelineDeps } from "../../src/main/pipeline";
 import { createProject, projectPaths, readManifest, readProject } from "../../src/main/pipeline/project";
@@ -23,6 +28,7 @@ type CliDeps = {
 };
 
 const EXE = process.platform === "win32" ? ".exe" : "";
+const MODEL_DOWNLOAD = "https://huggingface.co/ggerganov/whisper.cpp/tree/main";
 
 const BIN_FILES: Record<keyof Bins, string> = {
   ffmpeg: `ffmpeg${EXE}`,
@@ -39,10 +45,14 @@ function binsForStage(stage: StageName, transcriber: TranscriberKind): (keyof Bi
   return [];
 }
 
+// R4: registered and not past --to
+function reaches(stages: StageName[], args: ClipArgs, stage: StageName) {
+  return stages.includes(stage) && (args.to === undefined || stageIndex(stage) <= stageIndex(args.to));
+}
+
 // R4: only the binaries this run can reach, so an M0 run with no stages needs none
 function missingBins(bins: Bins, stages: StageName[], args: ClipArgs) {
-  const last = args.to === undefined ? Infinity : stageIndex(args.to);
-  const needed = new Set(stages.filter((stage) => stageIndex(stage) <= last).flatMap((stage) => binsForStage(stage, args.transcriber)));
+  const needed = new Set(stages.filter((stage) => reaches(stages, args, stage)).flatMap((stage) => binsForStage(stage, args.transcriber)));
   return [...needed].filter((name) => !existsSync(bins[name]));
 }
 
@@ -53,6 +63,25 @@ function binsIn(dir: string): Bins {
     whisperCli: join(dir, BIN_FILES.whisperCli),
     ytDlp: join(dir, BIN_FILES.ytDlp),
   };
+}
+
+// SPEC-040: the CLI's stand-in for the provider settings the app stores (SPEC-110)
+function transcriptionConfig(args: ClipArgs, language: LanguageCode): TranscriptionProviderConfig {
+  if (args.transcriber === "whisper-local") {
+    return { id: "whisper-local", kind: "whisper-local", model: args.whisperModel ?? LANGUAGES[language].recommendedWhisperModel };
+  }
+  const label = new URL(args.transcribeUrl).host;
+  return { id: `openai-compatible:${label}`, kind: "openai-compatible-transcription", label, baseUrl: args.transcribeUrl, model: args.transcribeModel };
+}
+
+// R4: the model file or key transcription needs, checked before a project folder exists
+function missingForTranscription(config: TranscriptionProviderConfig, modelsDir: string, env: CliDeps["env"]) {
+  if (config.kind === "whisper-local") {
+    if (existsSync(whisperModelPath(modelsDir, config.model))) return undefined;
+    return `Missing the whisper model ggml-${config.model}.bin in ${modelsDir}. Download it from ${MODEL_DOWNLOAD}, or pick another with --whisper-model.`;
+  }
+  if (env.CLIPPER_TRANSCRIBE_KEY) return undefined;
+  return `Set CLIPPER_TRANSCRIBE_KEY (in the environment or apps/electron/.env.local) to transcribe with ${config.label}.`;
 }
 
 // the command that picks this project up again, for failure and cancel messages
@@ -71,9 +100,13 @@ async function exportedFiles(paths: ProjectPaths, reporter: Reporter) {
     .map((output) => join(paths.dir, ...output.split("/")));
 }
 
-type Opened = { ok: true; project: Project; dir: string; created: boolean } | { ok: false; message: string };
+// what the run is about, known before any folder is created: the language decides the default model
+type Resolved =
+  | { ok: true; language: LanguageCode; existing: { project: Project; dir: string } }
+  | { ok: true; language: LanguageCode; video: string; settings: Project["settings"] }
+  | { ok: false; message: string };
 
-async function openProject(target: ClipTarget, projectsRoot: string, deps: CliDeps): Promise<Opened> {
+async function resolveTarget(target: ClipTarget, projectsRoot: string, deps: CliDeps): Promise<Resolved> {
   if (target.kind === "existing") {
     const dir = resolve(projectsRoot, target.projectId);
     let project: Project;
@@ -86,14 +119,13 @@ async function openProject(target: ClipTarget, projectsRoot: string, deps: CliDe
     if (target.language !== undefined && target.language !== project.language) {
       return { ok: false, message: `Project ${project.id} is in "${project.language}", not "${target.language}". Drop --lang or start a new project.` };
     }
-    return { ok: true, project, dir, created: false };
+    return { ok: true, language: project.language, existing: { project, dir } };
   }
 
   const video = resolve(deps.cwd, target.video);
   const info = await stat(video).catch(() => undefined);
   if (!info?.isFile()) return { ok: false, message: `Video not found: ${video}` };
-  const { project, paths } = await createProject({ root: projectsRoot, sourcePath: video, language: target.language, settings: target.settings });
-  return { ok: true, project, dir: paths.dir, created: true };
+  return { ok: true, language: target.language, video, settings: target.settings };
 }
 
 function badArgs(reporter: Reporter, message: string) {
@@ -106,27 +138,44 @@ function badArgs(reporter: Reporter, message: string) {
 async function runClip(args: ClipArgs, deps: CliDeps): Promise<number> {
   const { reporter, signal } = deps;
   const binDir = resolveBinDir(deps);
+  const bins = binsIn(binDir);
+  const modelsDir = join(deps.appDir, "resources", "models");
   const projectsRoot = args.projectsDir === undefined ? join(deps.appDir, ".projects") : resolve(deps.cwd, args.projectsDir);
 
+  const resolved = await resolveTarget(args.target, projectsRoot, deps);
+  if (!resolved.ok) return badArgs(reporter, resolved.message);
+
+  const transcription = transcriptionConfig(args, resolved.language);
   const pipeline = (deps.createPipeline ?? createPipeline)({
-    bins: binsIn(binDir),
+    bins,
     fontsDir: join(deps.appDir, "resources", "fonts"),
-    modelsDir: join(deps.appDir, "resources", "models"),
+    modelsDir,
     presets: [], // SPEC-100: load and parse resources/presets.json
+    transcriber: createTranscriber(transcription, { whisperCli: bins.whisperCli, modelsDir, key: deps.env.CLIPPER_TRANSCRIBE_KEY }),
     log: reporter.log,
   });
 
   // checked before a project exists, so a run that can't start leaves no folder behind
-  const missing = missingBins(binsIn(binDir), pipeline.stages, args);
+  const missing = missingBins(bins, pipeline.stages, args);
   if (missing.length > 0) {
     const files = missing.map((name) => BIN_FILES[name]).join(", ");
     return badArgs(reporter, `Missing ${files} in ${binDir}. Run "npm run check:bins" to see where to get them.`);
   }
+  if (reaches(pipeline.stages, args, "transcribe")) {
+    const problem = missingForTranscription(transcription, modelsDir, deps.env);
+    if (problem) return badArgs(reporter, problem);
+  }
 
-  const opened = await openProject(args.target, projectsRoot, deps);
-  if (!opened.ok) return badArgs(reporter, opened.message);
-  const { project, dir, created } = opened;
-  reporter.project({ id: project.id, dir, created });
+  let project: Project;
+  let dir: string;
+  if ("existing" in resolved) {
+    ({ project, dir } = resolved.existing);
+  } else {
+    const made = await createProject({ root: projectsRoot, sourcePath: resolved.video, language: resolved.language, settings: resolved.settings });
+    ({ project } = made);
+    dir = made.paths.dir;
+  }
+  reporter.project({ id: project.id, dir, created: !("existing" in resolved) });
   if (args.pending.length > 0) {
     reporter.log.warn(`Ignored for now (the stages that use them aren't built yet): ${args.pending.join(", ")}`);
   }

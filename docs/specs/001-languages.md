@@ -124,7 +124,7 @@ M0 (registry and helpers — done in the starter):
 
 Later (checked in the specs that use them):
 
-- [ ] Transcription passes the language explicitly (SPEC-040).
+- [x] Transcription passes the language explicitly (SPEC-040).
 - [ ] Segmenting splits on `।` (SPEC-050).
 - [ ] Titles/hooks come back in the project's script for all three fixtures (SPEC-060).
 - [ ] Mixed-script caption line renders correctly in all three fonts (SPEC-090).

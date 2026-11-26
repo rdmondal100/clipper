@@ -130,6 +130,39 @@ const TranscriptSchema = z.object({
   warnings: z.array(z.string()),
 });
 
+// SPEC-040 R4: stages/transcribe-chunks/NN.json, raw words of one chunk on the full timeline
+const TranscribeChunkSchema = z.object({
+  schemaVersion: z.literal(1),
+  inputHash: z.string().min(1),
+  start: z.number().nonnegative(),
+  end: z.number().nonnegative(),
+  words: z.array(WordSchema),
+  warnings: z.array(z.string()),
+});
+
+// SPEC-040: the parts of whisper-cli's `-ojf` JSON we read. Token text holds raw bytes (R6), so the
+// file is parsed as latin1 and each text is turned back into bytes before decoding
+const WhisperTokenSchema = z.object({
+  text: z.string(),
+  offsets: z.object({ from: z.number(), to: z.number() }), // milliseconds
+  p: z.number().optional(),
+});
+
+const WhisperOutputSchema = z.object({
+  transcription: z.array(
+    z.object({
+      offsets: z.object({ from: z.number(), to: z.number() }),
+      tokens: z.array(WhisperTokenSchema).default([]),
+    }),
+  ),
+});
+
+// SPEC-040: an OpenAI-compatible `verbose_json` transcription with word timestamps (seconds)
+const OpenAiTranscriptionSchema = z.object({
+  text: z.string(),
+  words: z.array(z.object({ word: z.string(), start: z.number(), end: z.number() })).optional(),
+});
+
 // SPEC-050: stages/segments.json
 const SegmentSchema = z.object({
   id: z.number().int().nonnegative(),
@@ -245,6 +278,8 @@ type FfprobeOutput = z.infer<typeof FfprobeOutputSchema>;
 type Loudness = z.infer<typeof LoudnessSchema>;
 type Word = z.infer<typeof WordSchema>;
 type Transcript = z.infer<typeof TranscriptSchema>;
+type TranscribeChunk = z.infer<typeof TranscribeChunkSchema>;
+type WhisperOutput = z.infer<typeof WhisperOutputSchema>;
 type Segment = z.infer<typeof SegmentSchema>;
 type Segments = z.infer<typeof SegmentsSchema>;
 type LlmCandidate = z.infer<typeof LlmCandidateSchema>;
@@ -265,6 +300,7 @@ export {
   LoudnessSchema,
   ManifestSchema,
   MapResponseSchema,
+  OpenAiTranscriptionSchema,
   PresetIdSchema,
   PresetSchema,
   PresetsFileSchema,
@@ -276,7 +312,9 @@ export {
   SegmentsSchema,
   StageNameSchema,
   StageRecordSchema,
+  TranscribeChunkSchema,
   TranscriptSchema,
+  WhisperOutputSchema,
   WordSchema,
 };
 export type {
@@ -295,6 +333,8 @@ export type {
   Segments,
   StageName,
   StageRecord,
+  TranscribeChunk,
   Transcript,
+  WhisperOutput,
   Word,
 };

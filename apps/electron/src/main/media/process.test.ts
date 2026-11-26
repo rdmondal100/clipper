@@ -17,6 +17,19 @@ describe("runTool", () => {
     expect(result.stdout).toBe("");
   });
 
+  it("hands stderr over line by line when asked and still returns it", async () => {
+    const lines: string[] = [];
+    const result = await runTool(NODE, ["-e", "process.stderr.write('progress =  5%\\r\\nprogress = 10%\\nবাংলা')"], { onStderrLine: (line) => lines.push(line) });
+    expect(lines).toEqual(["progress =  5%", "progress = 10%", "বাংলা"]);
+    expect(result.stderr).toBe("progress =  5%\r\nprogress = 10%\nবাংলা");
+  });
+
+  it("runs in the given working directory", async () => {
+    const dir = import.meta.dirname;
+    const result = await runTool(NODE, ["-e", "process.stdout.write(process.cwd())"], { cwd: dir });
+    expect(result.stdout.toLowerCase()).toBe(dir.toLowerCase());
+  });
+
   it("keeps only the tail of stderr", async () => {
     const result = await runTool(NODE, ["-e", "process.stderr.write('x'.repeat(5000) + 'END')"], { stderrLimit: 10 });
     expect(result.stderr).toBe("xxxxxxxEND");

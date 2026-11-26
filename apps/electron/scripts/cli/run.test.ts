@@ -74,7 +74,7 @@ async function touchBins(...names: string[]) {
   for (const name of names) await writeFile(join(binDir, `${name}${EXE}`), "");
 }
 
-async function run(argv: string[], options: Partial<Pick<CliDeps, "createPipeline" | "signal">> & { json?: boolean } = {}) {
+async function run(argv: string[], options: Partial<Pick<CliDeps, "createPipeline" | "signal">> & { json?: boolean; env?: Record<string, string> } = {}) {
   const out: string[] = [];
   const err: string[] = [];
   const parsed = args(argv);
@@ -86,7 +86,7 @@ async function run(argv: string[], options: Partial<Pick<CliDeps, "createPipelin
   const code = await runClip(parsed, {
     appDir,
     cwd,
-    env: { CLIPPER_BIN_DIR: binDir },
+    env: { CLIPPER_BIN_DIR: binDir, ...options.env },
     signal: options.signal ?? new AbortController().signal,
     reporter,
     // project handling is tested without stages; the real pipeline needs real binaries and a real video
@@ -192,11 +192,14 @@ describe("runClip with stages", () => {
     expect(await projectFolders()).toEqual([]);
   });
 
-  it("uses the real pipeline by default, which starts with ingest and so needs ffmpeg and ffprobe", async () => {
+  it("uses the real pipeline by default: ingest needs ffmpeg and ffprobe, local transcribe needs whisper-cli", async () => {
     const result = await run([`videos/${VIDEO_NAME}`, "--lang", "en"], { createPipeline });
     expect(result.code).toBe(2);
-    expect(result.text).toContain(`Missing ffmpeg${EXE}, ffprobe${EXE} in ${binDir}`);
+    expect(result.text).toContain(`Missing ffmpeg${EXE}, ffprobe${EXE}, whisper-cli${EXE} in ${binDir}`);
     expect(await projectFolders()).toEqual([]);
+
+    const ingestOnly = await run([`videos/${VIDEO_NAME}`, "--lang", "en", "--to", "ingest"], { createPipeline });
+    expect(ingestOnly.text).toContain(`Missing ffmpeg${EXE}, ffprobe${EXE} in ${binDir}`);
   });
 
   it("checks whisper-cli only for local transcription, and nothing past --to", async () => {
@@ -207,10 +210,40 @@ describe("runClip with stages", () => {
 
     const cloud = await run([`videos/${VIDEO_NAME}`, "--lang", "bn", "--to", "transcribe", "--transcriber", "openai-compatible-transcription"], {
       createPipeline: pipeline,
+      env: { CLIPPER_TRANSCRIBE_KEY: "sk-test" },
     });
     expect(cloud.code).toBe(0);
     expect(cloud.text).toContain("Running transcribe");
     expect(cloud.text).not.toContain("Running snap");
+  });
+
+  it("exits 2 before creating a project when the whisper model for the language isn't downloaded (R4)", async () => {
+    await touchBins("whisper-cli");
+    const pipeline = withStages([fakeStage("transcribe")]);
+    const result = await run([`videos/${VIDEO_NAME}`, "--lang", "hi"], { createPipeline: pipeline });
+    expect(result.code).toBe(2);
+    // the registry's recommendation for Hindi, until SPEC-180 decides
+    expect(result.text).toContain(`Missing the whisper model ggml-large-v3-turbo.bin in ${join(appDir, "resources", "models")}`);
+    expect(result.text).toContain("https://huggingface.co/ggerganov/whisper.cpp");
+    expect(await projectFolders()).toEqual([]);
+
+    await mkdir(join(appDir, "resources", "models"), { recursive: true });
+    await writeFile(join(appDir, "resources", "models", "ggml-small.bin"), "model");
+    const chosen = await run([`videos/${VIDEO_NAME}`, "--lang", "hi", "--whisper-model", "small"], { createPipeline: pipeline });
+    expect(chosen.code).toBe(0);
+    expect(chosen.text).toContain("Running transcribe");
+  });
+
+  it("exits 2 before creating a project when cloud transcription has no key, unless --to stops before it (R4)", async () => {
+    const pipeline = withStages([fakeStage("ingest", async () => ({ outputs: [] })), fakeStage("transcribe")]);
+    await touchBins("ffmpeg", "ffprobe");
+    const cloud = ["--transcriber", "openai-compatible-transcription", "--transcribe-url", "https://api.openai.com/v1"];
+    const result = await run([`videos/${VIDEO_NAME}`, "--lang", "en", ...cloud], { createPipeline: pipeline });
+    expect(result.code).toBe(2);
+    expect(result.text).toContain("Set CLIPPER_TRANSCRIBE_KEY (in the environment or apps/electron/.env.local) to transcribe with api.openai.com.");
+    expect(await projectFolders()).toEqual([]);
+
+    expect((await run([`videos/${VIDEO_NAME}`, "--lang", "en", ...cloud, "--to", "ingest"], { createPipeline: pipeline })).code).toBe(0);
   });
 
   it("prints progress lines and lists the exported files from the manifest (R5, R6)", async () => {
@@ -291,9 +324,9 @@ describe("runClip with stages", () => {
   });
 
   it("warns once about M1 options that have no stage yet", async () => {
-    const result = await run([`videos/${VIDEO_NAME}`, "--lang", "en", "--llm", "ollama:some-model", "--whisper-model", "small"]);
+    const result = await run([`videos/${VIDEO_NAME}`, "--lang", "en", "--llm", "ollama:some-model", "--context", "8192"]);
     expect(result.code).toBe(0);
-    expect(result.err).toEqual(["warning: Ignored for now (the stages that use them aren't built yet): --llm, --whisper-model"]);
+    expect(result.err).toEqual(["warning: Ignored for now (the stages that use them aren't built yet): --llm, --context"]);
   });
 
   it("--json writes only JSON lines on stdout and ends with the result", async () => {

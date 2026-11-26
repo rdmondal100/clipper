@@ -28,6 +28,7 @@ type StageContext = {
   signal: AbortSignal;             // pass to every child process and fetch
   progress: (fraction: number, note?: string) => void; // 0..1 within this stage
   log: Logger;
+  inputHash: string;               // R2 hash of this run of the stage; keys a stage's own partial cache (SPEC-040 R4)
 };
 
 type Stage = {
@@ -176,4 +177,7 @@ Decisions and gotchas:
   the app on the same project are not guarded). API keys never reach the runner today; when
   SPEC-110 passes them, add them to the job log's `redact` map.
 - `scripts/clip.ts` creates or opens the project before calling `run` (SPEC-160).
+- **`StageContext.inputHash`** (added with SPEC-040): the same hash the manifest record gets, so a
+  stage can key its own partial cache (transcribe's chunks). A forced rerun keeps the same hash.
+  The cloud transcription key never reaches the runner; the transcriber scrubs it from its errors.
 - No new dependencies.

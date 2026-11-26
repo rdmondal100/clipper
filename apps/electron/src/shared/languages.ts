@@ -8,7 +8,10 @@ type LanguageCode = (typeof LANGUAGE_CODES)[number];
 // ISO 15924 script codes for the scripts we count in transcripts
 type ScriptCode = "Beng" | "Deva" | "Latn" | "Arab" | "Other";
 
-type WhisperModel = "base" | "small" | "medium" | "large-v3-turbo" | "large-v3";
+// whisper.cpp models Clipper offers; files are ggml-<name>.bin (SPEC-040)
+const WHISPER_MODELS = ["base", "small", "medium", "large-v3-turbo", "large-v3"] as const;
+
+type WhisperModel = (typeof WHISPER_MODELS)[number];
 
 type LanguageInfo = {
   code: LanguageCode;
@@ -175,5 +178,6 @@ export {
   normalizeText,
   scriptShares,
   truncateGraphemes,
+  WHISPER_MODELS,
 };
 export type { LanguageCode, LanguageInfo, ScriptCheck, ScriptCode, WhisperModel };

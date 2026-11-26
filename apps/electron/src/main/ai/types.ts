@@ -1,4 +1,4 @@
-import type { LanguageCode } from "@shared/languages";
+import type { LanguageCode, WhisperModel } from "@shared/languages";
 import type { Word } from "@shared/schemas";
 import type { z } from "zod";
 
@@ -24,15 +24,16 @@ type StructuredAI = {
 
 // SPEC-040: one chunk of audio in, timed words out (times relative to the chunk)
 type Transcriber = {
-  id: string;
+  id: string; // provenance in transcript.json; part of the transcribe settingsKey
   model: string;
+  maxParallel: number; // SPEC-040 R5: chunks at once (1 local, 3 cloud)
   transcribeChunk: (input: {
     wavPath: string;
     language: LanguageCode;
     prompt?: string;
     signal: AbortSignal;
     onProgress: (fraction: number) => void;
-  }) => Promise<Word[]>;
+  }) => Promise<{ words: Word[]; warnings: string[] }>; // throws TranscribeError for failures the stage handles
 };
 
 // SPEC-110: provider settings as stored (keys live elsewhere, encrypted)
@@ -42,7 +43,7 @@ type LlmProviderConfig =
   | { id: string; kind: "anthropic" | "openai" | "google"; model: string; contextTokens: number };
 
 type TranscriptionProviderConfig =
-  | { id: string; kind: "whisper-local"; model: "base" | "small" | "medium" | "large-v3-turbo" | "large-v3" }
+  | { id: string; kind: "whisper-local"; model: WhisperModel }
   | { id: string; kind: "openai-compatible-transcription"; label: string; baseUrl: string; model: string };
 
 export type { AiErrorKind, LlmProviderConfig, StructuredAI, TranscriptionProviderConfig, Transcriber };

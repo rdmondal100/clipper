@@ -194,6 +194,7 @@ function createRunner(deps: RunnerDeps) {
         project,
         signal: options.signal,
         log,
+        inputHash,
         progress: (fraction, note) => {
           if (current) progress.update(ref, fraction, note);
         },

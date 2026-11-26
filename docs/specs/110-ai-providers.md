@@ -91,3 +91,20 @@ Bangla". The UI shows the result per language next to the model.
 
 - Which packages exactly (AI SDK provider packages vs a community Ollama provider) — decided in M1,
   recorded here.
+
+## Implementation notes
+
+Built so far (with SPEC-040): the **transcription half** only. The LLM half (`StructuredAI`, the
+AI SDK packages, Ollama context, test connection, key store) is still to do, and none of the
+acceptance boxes above are ticked yet.
+
+- `createTranscriber(config, { whisperCli, modelsDir, key?, fetch?, threads? })` in
+  `src/main/ai/transcription.ts` turns a `TranscriptionProviderConfig` into a `Transcriber`:
+  whisper.cpp for `whisper-local` (model file `<modelsDir>/ggml-<model>.bin`), or the
+  OpenAI-compatible `/audio/transcriptions` client. The whisper model list is `WHISPER_MODELS` in
+  `src/shared/languages.ts`.
+- R6 for transcription: the key goes only into the `Authorization` header; any text the service
+  sends back is scrubbed of it before it reaches a message or log. A missing key makes the
+  transcriber fail with "No API key set for {label}" without sending a request.
+- R9: the CLI reads `CLIPPER_TRANSCRIBE_KEY` and checks it before creating a project (SPEC-160).
+- No dependency added: transcription uses Node's own `fetch`/`FormData`, not the AI SDK.
