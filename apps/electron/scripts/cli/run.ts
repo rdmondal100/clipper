@@ -5,8 +5,8 @@ import { join, resolve } from "node:path";
 import { LANGUAGES } from "@shared/languages";
 import type { LanguageCode } from "@shared/languages";
 import type { Project, StageName } from "@shared/schemas";
-import { createTranscriber } from "../../src/main/ai";
-import type { TranscriptionProviderConfig } from "../../src/main/ai";
+import { createScrubbingLogger, createStructuredAI, createTranscriber, scrubSecrets } from "../../src/main/ai";
+import type { LlmProviderConfig, TranscriptionProviderConfig } from "../../src/main/ai";
 import type { Bins } from "../../src/main/media";
 import { whisperModelPath } from "../../src/main/media/whisper";
 import { createPipeline } from "../../src/main/pipeline";
@@ -15,7 +15,7 @@ import { createProject, projectPaths, readManifest, readProject } from "../../sr
 import type { ProjectPaths } from "../../src/main/pipeline/project";
 import { stageIndex } from "../../src/main/pipeline/stage";
 import { resolveBinDir } from "../bins/binDir";
-import type { ClipArgs, ClipTarget, TranscriberKind } from "./args";
+import type { ClipArgs, ClipTarget, LlmChoice, LlmKind, TranscriberKind } from "./args";
 import type { CliResult, Reporter } from "./output";
 
 type CliDeps = {
@@ -36,6 +36,16 @@ const BIN_FILES: Record<keyof Bins, string> = {
   whisperCli: `whisper-cli${EXE}`,
   ytDlp: `yt-dlp${EXE}`,
 };
+
+// SPEC-110 R9: where each provider's key comes from; Ollama takes none
+const LLM_KEY_ENV: Record<Exclude<LlmKind, "ollama">, string> = {
+  "openai-compatible": "CLIPPER_OPENAI_COMPAT_KEY", // optional: most local servers need none
+  anthropic: "CLIPPER_ANTHROPIC_KEY",
+  openai: "CLIPPER_OPENAI_KEY",
+  google: "CLIPPER_GOOGLE_KEY",
+};
+const SECRET_ENV = [...Object.values(LLM_KEY_ENV), "CLIPPER_TRANSCRIBE_KEY"];
+const LLM_STAGES: readonly StageName[] = ["highlights"]; // the stages that call the LLM (SPEC-060)
 
 // which binaries each stage spawns (SPEC-030, SPEC-040, SPEC-100); add a stage here when it spawns one
 function binsForStage(stage: StageName, transcriber: TranscriberKind): (keyof Bins)[] {
@@ -82,6 +92,28 @@ function missingForTranscription(config: TranscriptionProviderConfig, modelsDir:
   }
   if (env.CLIPPER_TRANSCRIBE_KEY) return undefined;
   return `Set CLIPPER_TRANSCRIBE_KEY (in the environment or apps/electron/.env.local) to transcribe with ${config.label}.`;
+}
+
+// SPEC-110: the CLI's stand-in for the LLM provider the app stores in settings
+function llmConfig(choice: LlmChoice): LlmProviderConfig {
+  const { model, contextTokens } = choice;
+  if (choice.kind === "ollama") return { id: "ollama", kind: "ollama", baseUrl: choice.baseUrl ?? "", model, contextTokens };
+  if (choice.kind === "openai-compatible") {
+    const label = new URL(choice.baseUrl ?? "").host;
+    return { id: `openai-compatible:${label}`, kind: "openai-compatible", label, baseUrl: choice.baseUrl ?? "", model, contextTokens };
+  }
+  return { id: choice.kind, kind: choice.kind, model, contextTokens };
+}
+
+function llmKey(kind: LlmKind, env: CliDeps["env"]) {
+  return kind === "ollama" ? undefined : env[LLM_KEY_ENV[kind]] || undefined;
+}
+
+// R4: an LLM, and its key for the cloud kinds, checked before a project folder exists
+function missingForLlm(choice: LlmChoice | undefined, env: CliDeps["env"]) {
+  if (!choice) return "Finding clips needs an LLM: add --llm <kind:model>, e.g. --llm ollama:<model> (see --help).";
+  if (choice.kind === "ollama" || choice.kind === "openai-compatible" || llmKey(choice.kind, env)) return undefined;
+  return `Set ${LLM_KEY_ENV[choice.kind]} (in the environment or apps/electron/.env.local) to use ${choice.kind}.`;
 }
 
 // the command that picks this project up again, for failure and cancel messages
@@ -145,14 +177,18 @@ async function runClip(args: ClipArgs, deps: CliDeps): Promise<number> {
   const resolved = await resolveTarget(args.target, projectsRoot, deps);
   if (!resolved.ok) return badArgs(reporter, resolved.message);
 
+  // SPEC-110 R6: whatever a stage logs, no key reaches the terminal
+  const secrets = () => SECRET_ENV.map((name) => deps.env[name]);
+  const log = createScrubbingLogger(reporter.log, secrets);
   const transcription = transcriptionConfig(args, resolved.language);
   const pipeline = (deps.createPipeline ?? createPipeline)({
     bins,
     fontsDir: join(deps.appDir, "resources", "fonts"),
     modelsDir,
     presets: [], // SPEC-100: load and parse resources/presets.json
+    ai: args.llm ? createStructuredAI(llmConfig(args.llm), { key: llmKey(args.llm.kind, deps.env), log }) : undefined,
     transcriber: createTranscriber(transcription, { whisperCli: bins.whisperCli, modelsDir, key: deps.env.CLIPPER_TRANSCRIBE_KEY }),
-    log: reporter.log,
+    log,
   });
 
   // checked before a project exists, so a run that can't start leaves no folder behind
@@ -163,6 +199,10 @@ async function runClip(args: ClipArgs, deps: CliDeps): Promise<number> {
   }
   if (reaches(pipeline.stages, args, "transcribe")) {
     const problem = missingForTranscription(transcription, modelsDir, deps.env);
+    if (problem) return badArgs(reporter, problem);
+  }
+  if (LLM_STAGES.some((stage) => reaches(pipeline.stages, args, stage))) {
+    const problem = missingForLlm(args.llm, deps.env);
     if (problem) return badArgs(reporter, problem);
   }
 
@@ -207,7 +247,7 @@ async function runClip(args: ClipArgs, deps: CliDeps): Promise<number> {
     projectId: project.id,
     stage: result.stage,
     ...(result.clipId === undefined ? {} : { clipId: result.clipId }),
-    message: result.message,
+    message: scrubSecrets(result.message, secrets()),
     ...(result.sourceMissing ? { sourceMissing: true } : {}),
     resume,
   });

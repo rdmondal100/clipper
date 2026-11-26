@@ -1,5 +1,5 @@
-import type { LanguageCode, WhisperModel } from "@shared/languages";
-import type { Word } from "@shared/schemas";
+import type { LanguageCode } from "@shared/languages";
+import type { LlmProviderConfig, TranscriptionProviderConfig, Word } from "@shared/schemas";
 import type { z } from "zod";
 
 type AiErrorKind = "unreachable" | "auth" | "rate-limit" | "context-overflow" | "invalid-output" | "other";
@@ -35,15 +35,5 @@ type Transcriber = {
     onProgress: (fraction: number) => void;
   }) => Promise<{ words: Word[]; warnings: string[] }>; // throws TranscribeError for failures the stage handles
 };
-
-// SPEC-110: provider settings as stored (keys live elsewhere, encrypted)
-type LlmProviderConfig =
-  | { id: string; kind: "ollama"; baseUrl: string; model: string; contextTokens: number }
-  | { id: string; kind: "openai-compatible"; label: string; baseUrl: string; model: string; contextTokens: number }
-  | { id: string; kind: "anthropic" | "openai" | "google"; model: string; contextTokens: number };
-
-type TranscriptionProviderConfig =
-  | { id: string; kind: "whisper-local"; model: WhisperModel }
-  | { id: string; kind: "openai-compatible-transcription"; label: string; baseUrl: string; model: string };
 
 export type { AiErrorKind, LlmProviderConfig, StructuredAI, TranscriptionProviderConfig, Transcriber };

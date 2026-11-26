@@ -25,6 +25,7 @@ describe("parseClipArgs", () => {
       whisperModel: undefined,
       transcribeUrl: DEFAULT_TRANSCRIBE_URL,
       transcribeModel: DEFAULT_TRANSCRIBE_MODEL,
+      llm: undefined,
       pending: [],
       json: false,
     });
@@ -124,7 +125,38 @@ describe("parseClipArgs", () => {
 
   it("collects M1 options that nothing uses yet, so the CLI can say so", () => {
     const args = ok(["talk.mp4", "--lang", "bn", "--llm", "ollama:some-model", "--context", "8192", "--replay-llm", "fixtures/recorded/llm"]);
-    expect(args.pending).toEqual(["--llm", "--context", "--replay-llm"]);
+    expect(args.pending).toEqual(["--replay-llm"]);
+  });
+
+  it("reads --llm as kind:model, keeping colons in the model name (SPEC-110)", () => {
+    expect(ok(["talk.mp4", "--lang", "bn", "--llm", "ollama:qwen3:8b"]).llm).toEqual({ kind: "ollama", model: "qwen3:8b", baseUrl: "http://localhost:11434", contextTokens: 8192 });
+    expect(ok(["talk.mp4", "--lang", "en", "--llm", "anthropic:claude-sonnet-4-5"]).llm).toEqual({ kind: "anthropic", model: "claude-sonnet-4-5", contextTokens: 128000 });
+    expect(ok(["talk.mp4", "--lang", "hi", "--llm", "google:gemini-2.5-flash", "--context", "1000000"]).llm).toMatchObject({ contextTokens: 1000000 });
+  });
+
+  it("reads --llm-url for ollama and openai-compatible only, and needs it for openai-compatible", () => {
+    expect(ok(["talk.mp4", "--lang", "en", "--llm", "openai-compatible:local-model", "--llm-url", "http://localhost:1234/v1"]).llm).toEqual({
+      kind: "openai-compatible",
+      model: "local-model",
+      baseUrl: "http://localhost:1234/v1",
+      contextTokens: 8192,
+    });
+    expect(ok(["talk.mp4", "--lang", "en", "--llm", "ollama:m", "--llm-url", "http://192.168.1.5:11434"]).llm).toMatchObject({ baseUrl: "http://192.168.1.5:11434" });
+    expect(error(["talk.mp4", "--lang", "en", "--llm", "openai-compatible:m"])).toMatch(/--llm-url is required/);
+    expect(error(["talk.mp4", "--lang", "en", "--llm", "openai:gpt-4.1", "--llm-url", "http://x"])).toMatch(/--llm-url only applies to ollama and openai-compatible/);
+    expect(error(["talk.mp4", "--lang", "en", "--llm", "ollama:m", "--llm-url", "localhost:11434"])).toMatch(/--llm-url must start with https:\/\/ or http:\/\//);
+    expect(error(["talk.mp4", "--lang", "en", "--llm", "ollama:m", "--llm-url", "not a url"])).toMatch(/--llm-url must be a full URL/);
+  });
+
+  it("rejects a bad --llm, --context, or either option without --llm", () => {
+    expect(error(["talk.mp4", "--lang", "en", "--llm", "mistral:large"])).toBe(
+      'Unknown --llm kind "mistral". Use one of: ollama, openai-compatible, anthropic, openai, google (as kind:model).',
+    );
+    expect(error(["talk.mp4", "--lang", "en", "--llm", "ollama"])).toMatch(/kind:model/);
+    expect(error(["talk.mp4", "--lang", "en", "--llm", "ollama:"])).toMatch(/kind:model/);
+    expect(error(["talk.mp4", "--lang", "en", "--llm", "ollama:m", "--context", "8k"])).toMatch(/--context must be a whole number/);
+    expect(error(["talk.mp4", "--lang", "en", "--context", "8192"])).toBe("--context only applies with --llm.");
+    expect(error(["talk.mp4", "--lang", "en", "--llm-url", "http://localhost:11434"])).toBe("--llm-url only applies with --llm.");
   });
 
   it("rejects unknown options and missing values", () => {

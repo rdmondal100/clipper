@@ -7,6 +7,9 @@ const strings = {
   version: "Version",
   languagesHeading: "Languages",
   milestone: "M0 foundation: the window and IPC work. Next: docs/product/roadmap.md",
+  // SPEC-110 R8, shown next to each LLM provider (decided by providerPrivacy in @shared/providers)
+  privacyLocal: "Nothing leaves this computer",
+  privacyCloud: (recipient: string) => `The transcript text is sent to ${recipient}. Your video is not uploaded.`,
 } as const;
 
 export { strings };

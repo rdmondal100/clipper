@@ -3,9 +3,13 @@ import { parseArgs } from "node:util";
 import { isLanguageCode, LANGUAGE_CODES, WHISPER_MODELS } from "@shared/languages";
 import type { LanguageCode, WhisperModel } from "@shared/languages";
 import { PresetIdSchema, StageNameSchema } from "@shared/schemas";
-import type { Project, StageName } from "@shared/schemas";
+import type { LlmProviderConfig, Project, StageName } from "@shared/schemas";
 
 type TranscriberKind = "whisper-local" | "openai-compatible-transcription";
+type LlmKind = LlmProviderConfig["kind"];
+
+// SPEC-110: what --llm, --llm-url and --context describe; run.ts turns it into a provider config
+type LlmChoice = { kind: LlmKind; model: string; baseUrl?: string; contextTokens: number };
 
 // a new project from a video, or an existing one (its language and settings live in project.json)
 type ClipTarget =
@@ -21,6 +25,7 @@ type ClipArgs = {
   whisperModel?: WhisperModel; // undefined: the language registry's recommendation
   transcribeUrl: string; // openai-compatible-transcription only
   transcribeModel: string;
+  llm?: LlmChoice; // undefined: none given; a stage that needs one stops the run first (SPEC-160 R4)
   pending: string[]; // M1 options that were given but have no stage to use them yet
   json: boolean;
 };
@@ -40,7 +45,12 @@ const DEFAULT_TRANSCRIBE_URL = "https://api.groq.com/openai/v1";
 const DEFAULT_TRANSCRIBE_MODEL = "whisper-large-v3";
 const SETTING_OPTIONS = ["clips", "min", "max", "preset"] as const;
 // accepted now so scripts don't break later; drop one from this list when its spec wires it up
-const PENDING_OPTIONS = ["llm", "llm-url", "context", "replay-llm"] as const;
+const PENDING_OPTIONS = ["replay-llm"] as const;
+const LLM_KINDS: readonly LlmKind[] = ["ollama", "openai-compatible", "anthropic", "openai", "google"];
+const DEFAULT_OLLAMA_URL = "http://localhost:11434";
+// Ollama's own default context is small and silently cuts prompts (SPEC-110 R2); cloud models take far more
+const DEFAULT_LOCAL_CONTEXT = 8192;
+const DEFAULT_CLOUD_CONTEXT = 128_000;
 
 const USAGE = `Usage: npm run clip -- <video> --lang ${LANGUAGE_CODES.join("|")} [options]
        npm run clip -- --project <id> [options]
@@ -53,9 +63,11 @@ const USAGE = `Usage: npm run clip -- <video> --lang ${LANGUAGE_CODES.join("|")}
   --min <sec>            default ${DEFAULT_SETTINGS.minSec} (new projects only)
   --max <sec>            default ${DEFAULT_SETTINGS.maxSec} (new projects only)
   --preset <a,b>         default ${DEFAULT_SETTINGS.presets.join(",")} (new projects only)
-  --llm <kind:model>     e.g. ollama:<model>
-  --llm-url <url>        base URL for ollama / openai-compatible
-  --context <tokens>     LLM context size
+  --llm <kind:model>     ${LLM_KINDS.join(" | ")}, e.g. ollama:<model>
+                         keys: CLIPPER_ANTHROPIC_KEY, CLIPPER_OPENAI_KEY, CLIPPER_GOOGLE_KEY,
+                         CLIPPER_OPENAI_COMPAT_KEY (optional)
+  --llm-url <url>        ollama (default ${DEFAULT_OLLAMA_URL}) or openai-compatible (required)
+  --context <tokens>     LLM context size, default ${DEFAULT_LOCAL_CONTEXT} local / ${DEFAULT_CLOUD_CONTEXT} cloud
   --transcriber <kind>   ${TRANSCRIBERS.join(" | ")} (default whisper-local)
   --whisper-model <name> ${WHISPER_MODELS.join(" | ")}; default from the language registry
   --transcribe-url <url> cloud transcription base URL, default ${DEFAULT_TRANSCRIBE_URL}
@@ -105,15 +117,50 @@ function parseOne<T extends string>(option: string, value: string, allowed: read
   return item as T;
 }
 
-function parseUrl(value: string) {
+function parseUrl(option: string, value: string, example: string) {
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    throw new ArgError(`--transcribe-url must be a full URL like ${DEFAULT_TRANSCRIBE_URL}, got "${value}".`);
+    throw new ArgError(`--${option} must be a full URL like ${example}, got "${value}".`);
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") throw new ArgError(`--transcribe-url must start with https:// or http://, got "${value}".`);
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new ArgError(`--${option} must start with https:// or http://, got "${value}".`);
   return value;
+}
+
+// SPEC-110 R9: --llm kind:model; Ollama model names have colons too, so split at the first one
+function parseLlm(values: { llm?: string; "llm-url"?: string; context?: string }): LlmChoice | undefined {
+  if (values.llm === undefined) {
+    const given = (["llm-url", "context"] as const).find((option) => values[option] !== undefined);
+    if (given) throw new ArgError(`--${given} only applies with --llm.`);
+    return undefined;
+  }
+  const at = values.llm.indexOf(":");
+  const kind = (at < 0 ? values.llm : values.llm.slice(0, at)).trim();
+  const model = at < 0 ? "" : values.llm.slice(at + 1).trim();
+  if (at >= 0 && !(LLM_KINDS as readonly string[]).includes(kind)) {
+    throw new ArgError(`Unknown --llm kind "${kind}". Use one of: ${LLM_KINDS.join(", ")} (as kind:model).`);
+  }
+  if (model === "") throw new ArgError(`--llm needs kind:model, e.g. ollama:<model>; got "${values.llm}".`);
+  const llmKind = kind as LlmKind;
+  const local = llmKind === "ollama" || llmKind === "openai-compatible";
+
+  let baseUrl: string | undefined;
+  if (values["llm-url"] !== undefined) {
+    if (!local) throw new ArgError("--llm-url only applies to ollama and openai-compatible.");
+    baseUrl = parseUrl("llm-url", values["llm-url"], DEFAULT_OLLAMA_URL);
+  } else if (llmKind === "ollama") {
+    baseUrl = DEFAULT_OLLAMA_URL;
+  } else if (llmKind === "openai-compatible") {
+    throw new ArgError("--llm-url is required for openai-compatible, e.g. http://localhost:1234/v1.");
+  }
+
+  let contextTokens = local ? DEFAULT_LOCAL_CONTEXT : DEFAULT_CLOUD_CONTEXT;
+  if (values.context !== undefined) {
+    contextTokens = /^\d+$/.test(values.context) ? Number(values.context) : Number.NaN;
+    if (!(contextTokens >= 1)) throw new ArgError(`--context must be a whole number of tokens, got "${values.context}".`);
+  }
+  return { kind: llmKind, model, ...(baseUrl === undefined ? {} : { baseUrl }), contextTokens };
 }
 
 // each transcriber has its own options; giving the other one's is a mistake worth flagging
@@ -126,7 +173,7 @@ function parseTranscription(values: { transcriber?: string; "whisper-model"?: st
   return {
     transcriber,
     whisperModel: values["whisper-model"] === undefined ? undefined : parseOne("whisper-model", values["whisper-model"], WHISPER_MODELS),
-    transcribeUrl: values["transcribe-url"] === undefined ? DEFAULT_TRANSCRIBE_URL : parseUrl(values["transcribe-url"]),
+    transcribeUrl: values["transcribe-url"] === undefined ? DEFAULT_TRANSCRIBE_URL : parseUrl("transcribe-url", values["transcribe-url"], DEFAULT_TRANSCRIBE_URL),
     transcribeModel: values["transcribe-model"]?.trim() || DEFAULT_TRANSCRIBE_MODEL,
   };
 }
@@ -201,6 +248,7 @@ function parseOrThrow(argv: string[]): ParsedArgs {
       to: values.to === undefined ? undefined : parseOne("to", values.to, StageNameSchema.options),
       force: values.force === undefined ? [] : parseList("force", values.force, StageNameSchema.options),
       ...parseTranscription(values),
+      llm: parseLlm(values),
       pending: PENDING_OPTIONS.filter((option) => values[option] !== undefined).map((option) => `--${option}`),
       json: values.json,
     },
@@ -218,4 +266,4 @@ function parseClipArgs(argv: string[]): ParsedArgs {
 }
 
 export { DEFAULT_SETTINGS, DEFAULT_TRANSCRIBE_MODEL, DEFAULT_TRANSCRIBE_URL, parseClipArgs, USAGE };
-export type { ClipArgs, ClipTarget, ParsedArgs, TranscriberKind };
+export type { ClipArgs, ClipTarget, LlmChoice, LlmKind, ParsedArgs, TranscriberKind };

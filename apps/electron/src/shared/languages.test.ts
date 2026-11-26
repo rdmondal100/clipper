@@ -34,6 +34,18 @@ describe("LANGUAGES registry", () => {
     }
   });
 
+  it("has five NFC sentences in each language's own script for the connection check (SPEC-110 R7)", () => {
+    for (const code of LANGUAGE_CODES) {
+      const sentences = LANGUAGES[code].connectionCheck;
+      expect(sentences).toHaveLength(5);
+      for (const sentence of sentences) {
+        expect(normalizeText(sentence)).toBe(sentence);
+        expect(checkTranscriptScript(sentence, code)).toEqual({ ok: true });
+        expect(isSentenceEnd(sentence, code)).toBe(true);
+      }
+    }
+  });
+
   it("shows native names in their own script", () => {
     expect(checkTranscriptScript(LANGUAGES.bn.nativeName, "bn")).toEqual({ ok: true });
     expect(checkTranscriptScript(LANGUAGES.hi.nativeName, "hi")).toEqual({ ok: true });

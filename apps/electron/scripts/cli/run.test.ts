@@ -324,9 +324,10 @@ describe("runClip with stages", () => {
   });
 
   it("warns once about M1 options that have no stage yet", async () => {
-    const result = await run([`videos/${VIDEO_NAME}`, "--lang", "en", "--llm", "ollama:some-model", "--context", "8192"]);
+    const result = await run([`videos/${VIDEO_NAME}`, "--lang", "en", "--llm", "ollama:some-model", "--context", "8192", "--replay-llm", "fixtures/recorded/llm"]);
     expect(result.code).toBe(0);
-    expect(result.err).toEqual(["warning: Ignored for now (the stages that use them aren't built yet): --llm, --context"]);
+    // --llm and --context are wired (SPEC-110); only --replay-llm still waits for SPEC-060
+    expect(result.err).toEqual(["warning: Ignored for now (the stages that use them aren't built yet): --replay-llm"]);
   });
 
   it("--json writes only JSON lines on stdout and ends with the result", async () => {
@@ -338,5 +339,85 @@ describe("runClip with stages", () => {
     expect(events[0]).toMatchObject({ type: "project", created: true });
     expect(events.some((event) => event.type === "progress")).toBe(true);
     expect(events.at(-1)).toMatchObject({ type: "result", exitCode: 0, exports: [] });
+  });
+});
+
+describe("runClip with an LLM (SPEC-110 R9)", () => {
+  // the fake pipeline also keeps the StructuredAI the CLI built, so tests can look at it
+  function llmPipeline(stages: StageName[] = ["highlights"]) {
+    const seen: { ai?: PipelineDeps["ai"] } = {};
+    const create = (deps: PipelineDeps): Pipeline => {
+      seen.ai = deps.ai;
+      return withStages(stages.map((name) => fakeStage(name)))(deps);
+    };
+    return { seen, create };
+  }
+
+  it("exits 2 before creating a project when a stage needs the LLM and --llm is missing", async () => {
+    const result = await run([`videos/${VIDEO_NAME}`, "--lang", "bn"], { createPipeline: llmPipeline().create });
+    expect(result.code).toBe(2);
+    expect(result.text).toContain("--llm <kind:model>");
+    expect(await projectFolders()).toEqual([]);
+  });
+
+  it("needs a cloud provider's key from the environment, and builds the StructuredAI with it", async () => {
+    const missing = await run([`videos/${VIDEO_NAME}`, "--lang", "en", "--llm", "anthropic:claude-sonnet-4-5"], { createPipeline: llmPipeline().create });
+    expect(missing.code).toBe(2);
+    expect(missing.text).toContain("Set CLIPPER_ANTHROPIC_KEY");
+    expect(await projectFolders()).toEqual([]);
+
+    const pipeline = llmPipeline();
+    const result = await run([`videos/${VIDEO_NAME}`, "--lang", "en", "--llm", "anthropic:claude-sonnet-4-5"], {
+      createPipeline: pipeline.create,
+      env: { CLIPPER_ANTHROPIC_KEY: "sk-ant-test-0000" },
+    });
+    expect(result.code).toBe(0);
+    expect(pipeline.seen.ai).toMatchObject({ id: "anthropic", model: "claude-sonnet-4-5", contextTokens: 128000 });
+  });
+
+  it.each([
+    ["google:gemini-2.5-flash", "CLIPPER_GOOGLE_KEY"],
+    ["openai:gpt-4.1-mini", "CLIPPER_OPENAI_KEY"],
+  ])("reads the key for %s from %s", async (llm, variable) => {
+    const without = await run([`videos/${VIDEO_NAME}`, "--lang", "hi", "--llm", llm], { createPipeline: llmPipeline().create });
+    expect(without.text).toContain(`Set ${variable}`);
+    const withKey = await run([`videos/${VIDEO_NAME}`, "--lang", "hi", "--llm", llm], { createPipeline: llmPipeline().create, env: { [variable]: "key-0000" } });
+    expect(withKey.code).toBe(0);
+  });
+
+  it("needs no key for Ollama or an OpenAI-compatible server", async () => {
+    const ollama = llmPipeline();
+    expect((await run([`videos/${VIDEO_NAME}`, "--lang", "bn", "--llm", "ollama:qwen3:8b"], { createPipeline: ollama.create })).code).toBe(0);
+    expect(ollama.seen.ai).toMatchObject({ id: "ollama", model: "qwen3:8b", contextTokens: 8192 });
+
+    const local = llmPipeline();
+    const result = await run([`videos/${VIDEO_NAME}`, "--lang", "bn", "--llm", "openai-compatible:local-model", "--llm-url", "http://localhost:1234/v1", "--context", "32768"], {
+      createPipeline: local.create,
+    });
+    expect(result.code).toBe(0);
+    expect(local.seen.ai).toMatchObject({ id: "openai-compatible:localhost:1234", contextTokens: 32768 });
+  });
+
+  it("doesn't ask for an LLM when --to stops before the stage that uses it", async () => {
+    const result = await run([`videos/${VIDEO_NAME}`, "--lang", "en", "--to", "segment"], { createPipeline: llmPipeline(["segment", "highlights"]).create });
+    expect(result.code).toBe(0);
+    expect(result.text).toContain("Running segment");
+    expect(result.text).not.toContain("Running highlights");
+  });
+
+  it("scrubs the API keys from everything it prints (R6)", async () => {
+    const key = "sk-ant-test-SECRET-4242";
+    const leaky = fakeStage("highlights", async (ctx) => {
+      ctx.log.info(`calling Anthropic with ${key}`);
+      ctx.log.warn("headers", { "x-api-key": key });
+      return { outputs: [] };
+    });
+    const result = await run([`videos/${VIDEO_NAME}`, "--lang", "en", "--llm", "anthropic:claude-sonnet-4-5"], {
+      createPipeline: withStages([leaky]),
+      env: { CLIPPER_ANTHROPIC_KEY: key },
+    });
+    expect(result.code).toBe(0);
+    expect(result.text).toContain("calling Anthropic with ***");
+    expect(result.text).not.toContain(key);
   });
 });

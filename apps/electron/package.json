@@ -18,17 +18,23 @@
     "check:bins": "tsx --tsconfig tsconfig.node.json scripts/check-bins.ts"
   },
   "devDependencies": {
+    "@ai-sdk/anthropic": "^4.0.110",
+    "@ai-sdk/google": "^4.0.128",
+    "@ai-sdk/openai": "^4.0.125",
+    "@ai-sdk/openai-compatible": "^3.0.96",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.2.1",
+    "ai": "^7.0.183",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "electron": "45.2.2",
     "electron-builder": "26.18.0",
     "electron-vite": "^6.0.0",
     "lucide-react": "^1.71.0",
+    "ollama-ai-provider-v2": "^4.1.0",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -41,6 +47,5 @@
     "vitest": "^5.1.0",
     "zod": "^4.0.0",
     "zustand": "^5.1.0"
-  },
-  "dependencies": {}
+  }
 }

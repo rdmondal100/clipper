@@ -38,6 +38,7 @@ other file branches on language codes.
 | `continuationWords` (SPEC-070) | আর, কিন্তু, তো, তাহলে, মানে | and, but, so, because, then | और, लेकिन, तो, क्योंकि, मतलब |
 | `hallucinations` (SPEC-040) | (fill from SPEC-180 findings) | Thank you for watching. / Subtitles by | (fill from SPEC-180 findings) |
 | `abbreviations` (SPEC-050: a `.` here is not a sentence end) | (none yet) | Mr. Mrs. Ms. Dr. Prof. vs. e.g. i.e. | (none yet) |
+| `connectionCheck` (SPEC-110 R7: five sentences, same meaning and order everywhere; only the third mentions a river) | in Bangla | in English | in Hindi |
 
 Helpers exported from the same file:
 

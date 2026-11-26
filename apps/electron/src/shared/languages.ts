@@ -29,6 +29,7 @@ type LanguageInfo = {
   continuationWords: readonly string[]; // clip openings that sound mid-thought (SPEC-070 R5)
   hallucinations: readonly string[]; // phrases Whisper invents in silence (SPEC-040 R8)
   abbreviations: readonly string[]; // words whose "." is not a sentence end, compared without case (SPEC-050)
+  connectionCheck: readonly string[]; // SPEC-110 R7: five sentences, same meaning and order in every language; only [2] mentions a river
 };
 
 const LANGUAGES: Record<LanguageCode, LanguageInfo> = {
@@ -48,6 +49,13 @@ const LANGUAGES: Record<LanguageCode, LanguageInfo> = {
     continuationWords: ["আর", "কিন্তু", "তো", "তাহলে", "মানে"],
     hallucinations: [], // fill from SPEC-180 findings
     abbreviations: [], // none seen in Whisper output yet
+    connectionCheck: [
+      "আমার দাদি প্রতিদিন সূর্য ওঠার আগে ঘুম থেকে ওঠেন।",
+      "আজ সকালে বাজারে অনেক মানুষ ছিল।",
+      "আমরা নদীর ধারে বসে দুপুরের খাবার খেলাম।",
+      "আমার ছোট ভাই গিটার বাজানো শিখছে।",
+      "গতকাল সারা রাত ধরে খুব বৃষ্টি হলো।",
+    ],
   },
   en: {
     code: "en",
@@ -65,6 +73,13 @@ const LANGUAGES: Record<LanguageCode, LanguageInfo> = {
     continuationWords: ["and", "but", "so", "because", "then"],
     hallucinations: ["Thank you for watching.", "Thanks for watching!", "Subtitles by"],
     abbreviations: ["Mr.", "Mrs.", "Ms.", "Dr.", "Prof.", "vs.", "e.g.", "i.e."],
+    connectionCheck: [
+      "My grandmother wakes up before sunrise every day.",
+      "The market was very crowded this morning.",
+      "We sat by the river and ate our lunch.",
+      "My younger brother is learning to play the guitar.",
+      "It rained heavily all night yesterday.",
+    ],
   },
   hi: {
     code: "hi",
@@ -82,6 +97,13 @@ const LANGUAGES: Record<LanguageCode, LanguageInfo> = {
     continuationWords: ["और", "लेकिन", "तो", "क्योंकि", "मतलब"],
     hallucinations: [], // fill from SPEC-180 findings
     abbreviations: [], // none seen in Whisper output yet
+    connectionCheck: [
+      "मेरी दादी हर दिन सूरज उगने से पहले उठ जाती हैं।",
+      "आज सुबह बाजार में बहुत लोग थे।",
+      "हमने नदी के किनारे बैठकर दोपहर का खाना खाया।",
+      "मेरा छोटा भाई गिटार बजाना सीख रहा है।",
+      "कल पूरी रात तेज बारिश हुई।",
+    ],
   },
 };
 

@@ -1,14 +1,15 @@
 import { readFile } from "node:fs/promises";
-import { setTimeout as sleepFor } from "node:timers/promises";
 import { LANGUAGES, normalizeText } from "@shared/languages";
 import { OpenAiTranscriptionSchema } from "@shared/schemas";
 import type { Word } from "@shared/schemas";
 import { createWhisperTranscriber, whisperModelPath } from "../media/whisper";
+import { isRetryableStatus, realSleep, RETRIES, retryDelayMs } from "./retry";
+import type { Sleep } from "./retry";
+import { scrubSecrets } from "./scrub";
 import { TranscribeError } from "./transcribeError";
 import type { Transcriber, TranscriptionProviderConfig } from "./types";
 
 type Fetch = typeof fetch;
-type Sleep = (ms: number, signal: AbortSignal) => Promise<unknown>;
 
 type OpenAiTranscriberDeps = {
   id: string;
@@ -31,18 +32,10 @@ type TranscriberDeps = {
 
 type CloudWord = { word: string; start: number; end: number };
 
-const RETRIES = 3; // R5
-const BASE_DELAY_MS = 1000;
-const MAX_RETRY_AFTER_MS = 60_000;
 const TIMEOUT_MS = 5 * 60_000;
 const MAX_SKIP = 40; // characters a word may sit ahead of the last match in the full text
 const WORD_CHAR = /[\p{L}\p{M}\p{N}]/u;
 const PUNCTUATION = /\p{P}/u; // includes । and ॥
-
-// SPEC-110 R6: nothing the service echoes back may carry the key into a message or log
-function scrub(text: string, key: string) {
-  return key === "" ? text : text.split(key).join("***");
-}
 
 function isWordChar(char: string | undefined) {
   return char !== undefined && WORD_CHAR.test(char);
@@ -69,13 +62,6 @@ function attachPunctuation(words: CloudWord[], text: string): Word[] {
     cursor = end;
     return { w: full.slice(at, end), s: item.start, e: item.end };
   });
-}
-
-function retryDelay(response: Response | undefined, attempt: number) {
-  const header = response?.headers.get("retry-after");
-  const seconds = header ? Number(header) : Number.NaN;
-  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, MAX_RETRY_AFTER_MS);
-  return BASE_DELAY_MS * 2 ** attempt; // 1, 2, 4 s
 }
 
 // the service's own explanation, short; OpenAI-style bodies are { error: { message } }
@@ -105,14 +91,10 @@ async function readWords(response: Response, label: string) {
   return attachPunctuation(parsed.data.words, parsed.data.text);
 }
 
-function isRetryable(status: number) {
-  return status === 429 || status >= 500;
-}
-
 // SPEC-040: Groq, OpenAI or any server with the OpenAI /audio/transcriptions endpoint
 function createOpenAiTranscriber(deps: OpenAiTranscriberDeps): Transcriber {
   const doFetch = deps.fetch ?? fetch;
-  const sleep: Sleep = deps.sleep ?? ((ms, signal) => sleepFor(ms, undefined, { signal }));
+  const sleep: Sleep = deps.sleep ?? realSleep;
   const url = `${deps.baseUrl.replace(/\/+$/, "")}/audio/transcriptions`;
   const timeoutMs = deps.timeoutMs ?? TIMEOUT_MS;
 
@@ -155,14 +137,14 @@ function createOpenAiTranscriber(deps: OpenAiTranscriberDeps): Transcriber {
           const { status } = response;
           if (status === 401 || status === 403) throw new TranscribeError("auth", "API key rejected");
           if (status === 413) throw new TranscribeError("too-large", `${deps.label} says this piece of audio is too large`);
-          if (!isRetryable(status)) {
-            throw new TranscribeError("failed", `${deps.label} returned HTTP ${status}: ${scrub(await errorDetail(response), deps.key)}`);
+          if (!isRetryableStatus(status)) {
+            throw new TranscribeError("failed", `${deps.label} returned HTTP ${status}: ${scrubSecrets(await errorDetail(response), [deps.key])}`);
           }
           await response.body?.cancel().catch(() => {}); // free the connection before waiting
           problem = status === 429 ? `${deps.label} kept rate-limiting requests (HTTP 429)` : `${deps.label} returned HTTP ${status}`;
         }
         if (attempt === RETRIES) throw new TranscribeError("failed", `${problem} after ${RETRIES} retries`);
-        await sleep(retryDelay(response, attempt), signal);
+        await sleep(retryDelayMs(response?.headers.get("retry-after"), attempt), signal); // R5: 1, 2, 4 s or Retry-After
       }
     },
   };

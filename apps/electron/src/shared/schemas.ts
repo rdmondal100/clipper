@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LANGUAGE_CODES } from "./languages";
+import { LANGUAGE_CODES, WHISPER_MODELS } from "./languages";
 
 // Zod schemas for everything that comes from outside our code: project files on disk, LLM output,
 // ffprobe output. Each spec that owns a file is named next to its schema; change both together.
@@ -269,6 +269,32 @@ const PresetsFileSchema = z.object({
   presets: z.array(PresetSchema),
 });
 
+// SPEC-110: provider settings as stored. Keys are never part of them (they live in keys.bin), and
+// parsing strips unknown fields, so a stray key-like field can't ride along to the renderer
+const LlmProviderConfigSchema = z.discriminatedUnion("kind", [
+  z.object({ id: z.string().min(1), kind: z.literal("ollama"), baseUrl: z.url(), model: z.string().min(1), contextTokens: z.number().int().positive() }),
+  z.object({
+    id: z.string().min(1),
+    kind: z.literal("openai-compatible"),
+    label: z.string().min(1),
+    baseUrl: z.url(),
+    model: z.string().min(1),
+    contextTokens: z.number().int().positive(),
+  }),
+  z.object({ id: z.string().min(1), kind: z.enum(["anthropic", "openai", "google"]), model: z.string().min(1), contextTokens: z.number().int().positive() }),
+]);
+
+const TranscriptionProviderConfigSchema = z.discriminatedUnion("kind", [
+  z.object({ id: z.string().min(1), kind: z.literal("whisper-local"), model: z.enum(WHISPER_MODELS) }),
+  z.object({ id: z.string().min(1), kind: z.literal("openai-compatible-transcription"), label: z.string().min(1), baseUrl: z.url(), model: z.string().min(1) }),
+]);
+
+// SPEC-110 R5: what keys.bin holds once decrypted
+const KeyFileSchema = z.object({
+  schemaVersion: z.literal(1),
+  keys: z.record(z.string(), z.string().min(1)), // provider id → key
+});
+
 type Project = z.infer<typeof ProjectSchema>;
 type StageName = z.infer<typeof StageNameSchema>;
 type StageRecord = z.infer<typeof StageRecordSchema>;
@@ -288,6 +314,9 @@ type Candidates = z.infer<typeof CandidatesSchema>;
 type Clip = z.infer<typeof ClipSchema>;
 type Preset = z.infer<typeof PresetSchema>;
 type PresetId = z.infer<typeof PresetIdSchema>;
+type LlmProviderConfig = z.infer<typeof LlmProviderConfigSchema>;
+type TranscriptionProviderConfig = z.infer<typeof TranscriptionProviderConfigSchema>;
+type KeyFile = z.infer<typeof KeyFileSchema>;
 
 export {
   CandidateSchema,
@@ -295,8 +324,10 @@ export {
   ClipSchema,
   ClipsSchema,
   FfprobeOutputSchema,
+  KeyFileSchema,
   LanguageCodeSchema,
   LlmCandidateSchema,
+  LlmProviderConfigSchema,
   LoudnessSchema,
   ManifestSchema,
   MapResponseSchema,
@@ -313,6 +344,7 @@ export {
   StageNameSchema,
   StageRecordSchema,
   TranscribeChunkSchema,
+  TranscriptionProviderConfigSchema,
   TranscriptSchema,
   WhisperOutputSchema,
   WordSchema,
@@ -322,7 +354,9 @@ export type {
   Candidates,
   Clip,
   FfprobeOutput,
+  KeyFile,
   LlmCandidate,
+  LlmProviderConfig,
   Loudness,
   Manifest,
   Preset,
@@ -335,6 +369,7 @@ export type {
   StageRecord,
   TranscribeChunk,
   Transcript,
+  TranscriptionProviderConfig,
   WhisperOutput,
   Word,
 };
