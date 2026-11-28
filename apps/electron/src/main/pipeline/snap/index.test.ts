@@ -76,6 +76,26 @@ describe("snap stage", () => {
     expect((await readManifest(paths, silentLogger)).stages.snap?.outputs).toEqual(["stages/clips.json"]);
   });
 
+  it("moves edges onto scene cuts found around them in the proxy (R6, R6b)", async () => {
+    const paths = await projectWith([candidate("c01", 3, 4, 80)]);
+    const asked: Array<{ video: string; start: number; end: number }> = [];
+    const cuts = [29.95, 49.6, 70]; // 0.1 s inside the start, 0.2 s inside the end, and one far away
+    const stage = createSnapStage({
+      detectCuts: async ({ video, start, end }) => {
+        asked.push({ video, start, end });
+        return cuts.filter((cut) => cut >= start && cut <= end);
+      },
+    });
+    const result = await createRunner({ stages: [stage], log: silentLogger }).run(paths.dir, { signal: new AbortController().signal });
+    expect(result.ok).toBe(true);
+    const clip = (await readJsonFile(paths.clips, ClipsSchema, silentLogger))?.clips[0];
+    expect([clip?.start, clip?.end]).toEqual([29.95, 49.6]);
+    expect(asked).toEqual([
+      { video: paths.proxy, start: 26.85, end: 32.85 },
+      { video: paths.proxy, start: 46.8, end: 52.8 },
+    ]);
+  });
+
   it.each([
     ["transcript", MESSAGES.noTranscript],
     ["segments", MESSAGES.noSegments],

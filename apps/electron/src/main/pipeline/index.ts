@@ -1,7 +1,9 @@
 import type { CaptionStylesFile, Preset } from "@shared/schemas";
 import type { StructuredAI, Transcriber } from "../ai/types";
 import type { Bins, DetectFaces } from "../media";
+import type { DetectCuts } from "../media/scenes";
 import { createFaceDetector } from "../media/faces";
+import { createSceneDetector } from "../media/scenes";
 import { createCaptionsStage } from "./captions";
 import { createHighlightsStage } from "./highlights";
 import { createIngestStage } from "./ingest";
@@ -25,6 +27,7 @@ type PipelineDeps = {
   transcriber: Transcriber; // SPEC-040, built from settings with createTranscriber (SPEC-110)
   faceModel?: string; // SPEC-080: YuNet model path; absent → centred crops
   detectFaces?: DetectFaces; // tests inject a fake; otherwise built from faceModel
+  detectCuts?: DetectCuts; // SPEC-070 R6; tests inject a fake; otherwise ffmpeg's scene score
   log: Logger;
 };
 
@@ -36,7 +39,7 @@ function buildStages(deps: PipelineDeps): Stage[] {
     createTranscribeStage({ transcriber: deps.transcriber }),
     createSegmentStage(),
     createHighlightsStage({ ai: deps.ai }),
-    createSnapStage(),
+    createSnapStage({ detectCuts: deps.detectCuts ?? createSceneDetector(deps.bins.ffmpeg) }),
     createReframeStage({ ...(detectFaces ? { detectFaces } : {}), ...(deps.faceModel ? { modelPath: deps.faceModel } : {}) }),
     createCaptionsStage({ presets: deps.presets, ...(deps.captionStyles ? { captionStyles: deps.captionStyles } : {}) }),
     createRenderStage({ bins: deps.bins, fontsDir: deps.fontsDir, presets: deps.presets }),
