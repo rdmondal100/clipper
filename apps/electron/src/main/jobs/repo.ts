@@ -6,12 +6,14 @@ import { z } from "zod";
 import type { Database } from "../db";
 
 const WarningsSchema = z.array(z.string());
+const ClipIdsSchema = z.array(z.string().min(1)).min(1);
 const StatusSchema = z.enum(["queued", "running", "done", "failed", "cancelled"]);
 
 type RawJob = {
   id: string;
   project_id: string;
   kind: string;
+  clip_ids: string | null;
   status: string;
   stage: string | null;
   clip_id: string | null;
@@ -32,6 +34,16 @@ function stageOf(value: string | null): StageName | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
+function parseClipIds(text: string | null) {
+  if (text === null) return undefined;
+  try {
+    const parsed = ClipIdsSchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function parseWarnings(text: string) {
   try {
     const parsed = WarningsSchema.safeParse(JSON.parse(text));
@@ -45,10 +57,12 @@ function parseWarnings(text: string) {
 function toJob(raw: RawJob): Job {
   const stage = stageOf(raw.stage);
   const errorStage = stageOf(raw.error_stage);
+  const clipIds = parseClipIds(raw.clip_ids);
   return {
     id: raw.id,
     projectId: raw.project_id,
-    kind: "full",
+    kind: clipIds ? "clips" : "full",
+    ...(clipIds ? { clipIds } : {}),
     status: StatusSchema.parse(raw.status),
     ...(stage ? { stage } : {}),
     ...(raw.clip_id ? { clipId: raw.clip_id } : {}),
@@ -63,9 +77,11 @@ function toJob(raw: RawJob): Job {
   };
 }
 
-function insertJob(db: Database, projectId: string, now: string): Job {
+// clipIds: a SPEC-150 re-render of just those clips
+function insertJob(db: Database, projectId: string, now: string, clipIds?: string[]): Job {
   const id = randomUUID();
-  db.prepare("INSERT INTO jobs (id, project_id, kind, status, created_at) VALUES (?, ?, 'full', 'queued', ?)").run(id, projectId, now);
+  const kind = clipIds ? "clips" : "full";
+  db.prepare("INSERT INTO jobs (id, project_id, kind, clip_ids, status, created_at) VALUES (?, ?, ?, ?, 'queued', ?)").run(id, projectId, kind, clipIds ? JSON.stringify(clipIds) : null, now);
   return getJob(db, id) as Job;
 }
 

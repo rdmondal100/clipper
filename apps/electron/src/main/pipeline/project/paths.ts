@@ -18,6 +18,7 @@ function projectPaths(dir: string) {
     segments: join(dir, "stages", "segments.json"),
     candidates: join(dir, "stages", "candidates.json"),
     clips: join(dir, "stages", "clips.json"),
+    edits: (clipId: string) => join(dir, "edits", `${clipId}.json`), // SPEC-150: the user's changes, never a pipeline output
     faces: (clipId: string) => join(dir, "stages", "faces", `${clipId}.json`),
     reframe: (clipId: string) => join(dir, "stages", "reframe", `${clipId}.json`),
     reframeCmd: (clipId: string) => join(dir, "stages", "reframe", `${clipId}.cmd`), // SPEC-080 R9, written by render

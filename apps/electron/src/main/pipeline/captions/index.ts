@@ -1,6 +1,6 @@
 import { ClipsSchema, ReframeSchema, TranscriptSchema } from "@shared/schemas";
 import type { CaptionStylesFile, Preset, Project } from "@shared/schemas";
-import { readJsonFile, writeTextAtomic } from "../project";
+import { applyEdits, readEdits, readJsonFile, writeTextAtomic } from "../project";
 import type { Stage, StageContext } from "../stage";
 import { writeAss } from "./ass";
 import { buildPages, clipWords } from "./pages";
@@ -33,17 +33,21 @@ async function runCaptions(deps: CaptionsDeps, ctx: StageContext, clipId: string
   if (!transcript) throw new Error(MESSAGES.noTranscript);
   const clips = await readJsonFile(dir.clips, ClipsSchema, log);
   if (!clips) throw new Error(MESSAGES.noClips);
-  const clip = clips.clips.find((item) => item.id === clipId);
+  const listed = clips.clips.find((item) => item.id === clipId);
+  const clip = listed && applyEdits(listed, await readEdits(dir, clipId, log)); // SPEC-150: the user's edits win
   if (!clip) throw new Error(MESSAGES.noClip(clipId));
 
   const duration = clip.end - clip.start;
-  const pages = buildPages(clipWords(transcript.words, clip.start, clip.end), lang, duration);
+  // R1 / SPEC-150 R3: edited caption words (already on clip time) replace the transcript's
+  const words = clip.edits?.words ?? clipWords(transcript.words, clip.start, clip.end);
+  const pages = buildPages(words, lang, duration);
   // SPEC-080: in a split the bottom half is a face, so the captions sit on the seam
   const reframe = await readJsonFile(dir.reframe(clipId), ReframeSchema, log);
   const position = reframe?.layout === "split" ? "seam" : "bottom";
   // R9: an unknown style id (e.g. a preset removed from the file) warns once and uses the default
-  const { style, known } = resolveCaptionStyle(deps.captionStyles ?? BUILT_IN_CAPTION_STYLES, project.settings.captionStyle);
-  if (!known && !state.warned) log.warn(MESSAGES.unknownStyle(project.settings.captionStyle ?? "", style.label));
+  const chosen = clip.edits?.captionStyle ?? project.settings.captionStyle; // SPEC-150: a per-clip style wins
+  const { style, known } = resolveCaptionStyle(deps.captionStyles ?? BUILT_IN_CAPTION_STYLES, chosen);
+  if (!known && !state.warned) log.warn(MESSAGES.unknownStyle(chosen ?? "", style.label));
   state.warned ||= !known;
   log.debug(`Captions ${clipId}: ${pages.length} page(s), ${position}`);
   await writeTextAtomic(dir.captions(clipId), writeAss(pages, { lang, ...captionMargins(project, deps.presets), position, style }));

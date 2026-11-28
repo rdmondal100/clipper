@@ -4,6 +4,8 @@
 export { createProject, createProjectId, readProject } from "./create";
 export type { CreateProjectInput } from "./create";
 export { errorCode, readJsonFile, removeTmpFiles, replaceFile, writeJsonAtomic, writeTextAtomic } from "./files";
+export { applyEdits, clearEdits, readEdits, readEffectiveClip, writeEdits } from "./edits";
+export type { EffectiveClip } from "./edits";
 export { emptyManifest, missingOutputs, readManifest, recordStage, writeManifest } from "./manifest";
 export { projectPaths } from "./paths";
 export type { ProjectPaths } from "./paths";

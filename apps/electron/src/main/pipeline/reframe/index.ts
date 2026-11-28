@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import { ClipsSchema, FacesFileSchema, ProbeSchema, ReframeSchema } from "@shared/schemas";
 import type { FacesFile, Reframe } from "@shared/schemas";
 import type { DetectFaces, FaceSample } from "../../media/faces";
-import { readJsonFile, writeJsonAtomic } from "../project";
+import { applyEdits, readEdits, readJsonFile, writeJsonAtomic } from "../project";
 import type { Stage, StageContext } from "../stage";
 import { centredCrop, planReframe } from "./path";
 import type { ReframePlan } from "./path";
@@ -51,7 +51,8 @@ async function runReframe(deps: ReframeDeps, ctx: StageContext, clipId: string, 
   if (!probe) throw new Error(MESSAGES.noProbe);
   const clips = await readJsonFile(dir.clips, ClipsSchema, log);
   if (!clips) throw new Error(MESSAGES.noClips);
-  const clip = clips.clips.find((item) => item.id === clipId);
+  const listed = clips.clips.find((item) => item.id === clipId);
+  const clip = listed && applyEdits(listed, await readEdits(dir, clipId, log)); // SPEC-150: the user's edits win
   if (!clip) throw new Error(MESSAGES.noClip(clipId));
 
   const source = { width: probe.video.width, height: probe.video.height, durationSec: clip.end - clip.start };
@@ -66,7 +67,8 @@ async function runReframe(deps: ReframeDeps, ctx: StageContext, clipId: string, 
     try {
       const samples = await faceSamples(deps, ctx, clipId, { start: clip.start, end: clip.end }, source.width / source.height);
       outputs.push(dir.faces(clipId));
-      plan = planReframe(samples, source);
+      const layout = clip.edits?.layout; // SPEC-150 R8: "auto" or absent = SPEC-080's own choice
+      plan = planReframe(samples, source, layout === "auto" ? undefined : layout);
     } catch (error) {
       // SPEC-080 Errors: a model that can't load is a warning, not a failed job
       if (!(error instanceof Error && error.name === "FaceModelError")) throw error;

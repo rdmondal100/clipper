@@ -4,7 +4,7 @@ import { ClipsSchema, ExportMetaSchema, ProbeSchema, ReframeSchema } from "@shar
 import type { ExportMeta, Preset } from "@shared/schemas";
 import type { Bins } from "../../media";
 import { runFfmpeg } from "../../media";
-import { errorCode, readJsonFile, replaceFile, sourceFilePath, writeJsonAtomic, writeTextAtomic } from "../project";
+import { applyEdits, errorCode, readEdits, readJsonFile, replaceFile, sourceFilePath, writeJsonAtomic, writeTextAtomic } from "../project";
 import type { Stage, StageContext } from "../stage";
 import { chooseEncoder } from "./encoders";
 import type { Encoder } from "./encoders";
@@ -57,7 +57,8 @@ async function runRender(deps: RenderDeps, ctx: StageContext, clipId: string) {
   if (!probe) throw new Error(MESSAGES.noProbe);
   const clips = await readJsonFile(dir.clips, ClipsSchema, log);
   if (!clips) throw new Error(MESSAGES.noClips);
-  const clip = clips.clips.find((item) => item.id === clipId);
+  const listed = clips.clips.find((item) => item.id === clipId);
+  const clip = listed && applyEdits(listed, await readEdits(dir, clipId, log)); // SPEC-150: the user's edits win
   if (!clip) throw new Error(MESSAGES.noClip(clipId));
   const presets = selectPresets(project.settings.presets, deps.presets);
   if (presets.length === 0) throw new Error(MESSAGES.noPresets);

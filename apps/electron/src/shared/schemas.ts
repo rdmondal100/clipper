@@ -247,6 +247,18 @@ const ClipsSchema = z.object({
   clips: z.array(ClipSchema),
 });
 
+// SPEC-150: edits/<clipId>.json, the user's changes to one clip; pipeline outputs are never edited
+const ClipEditsSchema = z.object({
+  schemaVersion: z.literal(1),
+  start: z.number().nonnegative().optional(), // trimmed edges on the source timeline (R2)
+  end: z.number().nonnegative().optional(),
+  words: z.array(WordSchema).optional(), // edited caption words on clip time (R3)
+  captionStyle: z.string().optional(),
+  layout: z.enum(["auto", "fill", "split", "fit-blur"]).optional(),
+  status: z.enum(["kept", "discarded"]).optional(), // R10
+  updatedAt: z.iso.datetime(),
+});
+
 // SPEC-080: stages/faces/<clipId>.json, raw detections; reused while model and clip range match
 const FaceBoxSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number(), score: z.number() });
 
@@ -468,6 +480,7 @@ type Candidates = z.infer<typeof CandidatesSchema>;
 type Clip = z.infer<typeof ClipSchema>;
 type ExportMeta = z.infer<typeof ExportMetaSchema>;
 type CaptionStyle = z.infer<typeof CaptionStyleSchema>;
+type ClipEdits = z.infer<typeof ClipEditsSchema>;
 type CaptionStylesFile = z.infer<typeof CaptionStylesFileSchema>;
 type FacesFile = z.infer<typeof FacesFileSchema>;
 type Reframe = z.infer<typeof ReframeSchema>;
@@ -499,6 +512,7 @@ export {
   EvalMatrixSchema,
   EvalRatingKeySchema,
   CaptionStyleSchema,
+  ClipEditsSchema,
   CaptionStylesFileSchema,
   ExportMetaSchema,
   FaceBoxSchema,
@@ -544,6 +558,7 @@ export type {
   EvalClipRuns,
   EvalRatingKey,
   CaptionStyle,
+  ClipEdits,
   CaptionStylesFile,
   ExportMeta,
   FacesFile,

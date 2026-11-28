@@ -7,12 +7,14 @@ import type { Logger } from "./log";
 import { createProgress } from "./progress";
 import type { ProgressUpdate } from "./progress";
 import {
+  applyEdits,
   checkSource,
   createProjectId,
   missingOutputs,
   projectPaths,
   readJsonFile,
   readManifest,
+  readEdits,
   readProject,
   recordStage,
   removeTmpFiles,
@@ -241,9 +243,11 @@ function createRunner(deps: RunnerDeps) {
       progress.setClipCount(selected.clips.length);
       // R10: clip by clip, so the first finished clip is ready sooner
       for (const clip of selected.clips) {
+        // SPEC-150: the user's edits are part of the clip, so editing one clip reruns only its stages
+        const effective = applyEdits(clip, await readEdits(paths, clip.id, log));
         let clipPrevious = previous;
         for (const stage of clipStages) {
-          const inputHash = stageHash(stage, project, clipPrevious, clip);
+          const inputHash = stageHash(stage, project, clipPrevious, effective);
           const stop = await runUnit(stage, { stage: stage.name, clipId: clip.id }, inputHash);
           if (stop) return stop;
           clipPrevious = inputHash;

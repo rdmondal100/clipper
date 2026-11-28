@@ -5,6 +5,17 @@ import { z } from "zod";
 const IdSchema = z.string().min(1).max(200);
 // project-relative file names from the renderer; resolveProjectFile checks they stay inside
 const RelativeFileSchema = z.string().min(1).max(500);
+const ClipIdsSchema = z.array(IdSchema).min(1).max(100);
+
+// SPEC-150: what clip:update may change; the service checks the values against the project
+const ClipPatchSchema = z.object({
+  start: z.number().nonnegative().optional(),
+  end: z.number().nonnegative().optional(),
+  pageTexts: z.array(z.string().max(2000)).max(500).optional(),
+  captionStyle: z.string().regex(/^[a-z0-9-]+$/).optional(),
+  layout: z.enum(["auto", "fill", "split", "fit-blur"]).optional(),
+  status: z.enum(["kept", "discarded"]).optional(),
+});
 
 // SPEC-130 R1: every request is parsed before a handler sees it; null means "takes no request"
 const REQUEST_SCHEMAS: { [Key in InvokeChannel]: z.ZodType<RequestOf<Key>> | null } = {
@@ -18,6 +29,11 @@ const REQUEST_SCHEMAS: { [Key in InvokeChannel]: z.ZodType<RequestOf<Key>> | nul
   "project:open-folder": z.object({ id: IdSchema, sub: z.literal("exports").optional() }),
   "clip:reveal": z.object({ projectId: IdSchema, file: RelativeFileSchema }),
   "clip:open": z.object({ projectId: IdSchema, file: RelativeFileSchema }),
+  "clip:get": z.object({ projectId: IdSchema, clipId: IdSchema }),
+  "clip:update": z.object({ projectId: IdSchema, clipId: IdSchema, patch: ClipPatchSchema }),
+  "clip:reset": z.object({ projectId: IdSchema, clipId: IdSchema }),
+  "clip:rerender": z.object({ projectId: IdSchema, clipIds: ClipIdsSchema }),
+  "clip:export": z.object({ projectId: IdSchema, clipIds: ClipIdsSchema, folder: z.string().min(1).max(1000).optional() }),
   "job:list": null,
   "job:start": z.object({ projectId: IdSchema }),
   "job:cancel": z.object({ jobId: IdSchema }),

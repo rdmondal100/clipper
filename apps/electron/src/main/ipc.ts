@@ -3,6 +3,7 @@ import { app, dialog, shell, type BrowserWindow } from "electron";
 import type { LanguageCode } from "@shared/languages";
 import type { ConnectionReport, HardwareProfile, InvokeChannel, RequestOf, ResponseOf, Result, SettingsView } from "@shared/types";
 import { parseRequest } from "./ipcSchemas";
+import type { ClipService } from "./clips/service";
 import type { JobQueue } from "./jobs";
 import { resolveProjectFile } from "./mediaPath";
 import type { Logger } from "./pipeline/log";
@@ -14,6 +15,8 @@ import { isDev } from "./utils/isDev";
 // what the handlers need; index.ts builds them once at startup
 type IpcServices = {
   projects: ProjectService;
+  clips: ClipService; // SPEC-150
+  exportFolder: (projectName: string) => string; // SPEC-150: the default export folder
   jobs: JobQueue;
   settings: SettingsStore;
   keys: KeyStore;
@@ -34,6 +37,11 @@ const RESULT_CHANNELS = new Set<InvokeChannel>([
   "project:open-folder",
   "clip:reveal",
   "clip:open",
+  "clip:get",
+  "clip:update",
+  "clip:reset",
+  "clip:rerender",
+  "clip:export",
   "job:start",
   "job:cancel",
   "settings:update",
@@ -109,6 +117,15 @@ function createHandlers(services: IpcServices): Handlers {
     "clip:open": ({ projectId, file }) => {
       const path = projectFile(projectId, file);
       return path ? openPath(path) : { ok: false, message: MESSAGES.badFile };
+    },
+    "clip:get": ({ projectId, clipId }) => services.clips.get(projectId, clipId),
+    "clip:update": ({ projectId, clipId, patch }) => services.clips.update(projectId, clipId, patch),
+    "clip:reset": ({ projectId, clipId }) => services.clips.reset(projectId, clipId),
+    "clip:rerender": ({ projectId, clipIds }) => jobs.enqueue(projectId, { clipIds }),
+    "clip:export": ({ projectId, clipIds, folder }) => {
+      const row = projects.get(projectId);
+      if (!row) return { ok: false, message: MESSAGES.noProject };
+      return services.clips.exportClips(projectId, clipIds, folder ?? services.exportFolder(row.name));
     },
     "job:list": () => jobs.list(),
     "job:start": ({ projectId }) => jobs.enqueue(projectId),

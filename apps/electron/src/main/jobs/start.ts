@@ -41,6 +41,7 @@ async function buildStartMessage(job: Job, project: ProjectRow, deps: StartDeps)
     message: {
       type: "start",
       jobId: job.id,
+      ...(job.clipIds ? { clipIds: job.clipIds } : {}),
       projectDir: project.dir,
       bins: deps.bins,
       fontsDir: deps.fontsDir,

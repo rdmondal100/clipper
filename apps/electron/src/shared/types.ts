@@ -1,7 +1,7 @@
 // shared by main, preload and renderer: every IPC channel and the data it carries (SPEC-130)
 import type { LanguageCode, WhisperModel } from "./languages";
 import type { Privacy } from "./providers";
-import type { AppSettings, Clip, CloudTranscriptionConfig, LlmProviderConfig, PresetId, Project, SettingsPatch, StageName, TranscriptionChoice } from "./schemas";
+import type { AppSettings, CaptionStyle, Clip, CloudTranscriptionConfig, LlmProviderConfig, PresetId, Project, Reframe, SettingsPatch, StageName, TranscriptionChoice, Word } from "./schemas";
 
 type AppInfo = {
   version: string;
@@ -18,7 +18,8 @@ type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 type Job = {
   id: string;
   projectId: string;
-  kind: "full";
+  kind: "full" | "clips"; // clips: SPEC-150 re-render of clipIds only
+  clipIds?: string[];
   status: JobStatus;
   stage?: StageName;
   clipId?: string;
@@ -59,6 +60,44 @@ type ProjectSummary = {
 type ClipResult = Pick<Clip, "id" | "title" | "hook" | "start" | "end" | "total" | "flags"> & {
   thumbnail?: string; // media:// URL of the first preset's thumbnail
   files: { presetId: PresetId; video: string; thumbnail: string }[]; // project-relative
+};
+
+// SPEC-150: everything the review page needs for one clip; times are seconds
+type ClipDetail = {
+  projectId: string;
+  id: string;
+  language: LanguageCode;
+  title: string;
+  hook: string;
+  reason?: string; // the LLM's English explanation (SPEC-060)
+  total: number;
+  flags: string[];
+  start: number; // effective edges on the source timeline
+  end: number;
+  original: { start: number; end: number }; // the pipeline's edges, before trims
+  words: Word[]; // caption words on clip time (edited ones when present)
+  pages: { start: number; end: number; lines: string[]; lineWords?: { text: string; start: number }[][] }[];
+  nearbyWords: Word[]; // transcript words ±10 s around the clip, source time, for trim snapping
+  waveform: { start: number; windowSec: number; dbfs: number[] }; // ±10 s of loudness.json
+  reframe?: Reframe;
+  proxy?: string; // media:// URL of the 480p proxy
+  files: { presetId: PresetId; video: string; thumbnail: string }[]; // media:// URLs of the renders
+  captionStyle: CaptionStyle; // resolved
+  layout: "auto" | "fill" | "split" | "fit-blur";
+  status?: "kept" | "discarded";
+  edited: boolean;
+  stale: boolean; // edited after the last render
+  limits: { minSec: number; maxSec: number; durationSec: number };
+};
+
+// SPEC-150: what clip:update may change; pageTexts has one entry per caption page, lines joined by "\n"
+type ClipPatch = {
+  start?: number;
+  end?: number;
+  pageTexts?: string[];
+  captionStyle?: string;
+  layout?: ClipDetail["layout"];
+  status?: "kept" | "discarded";
 };
 
 type ProjectDetail = ProjectSummary & {
@@ -117,6 +156,11 @@ type EventPayloadMapping = {
   "project:open-folder": { request: { id: string; sub?: "exports" }; response: Result };
   "clip:reveal": { request: { projectId: string; file: string }; response: Result };
   "clip:open": { request: { projectId: string; file: string }; response: Result };
+  "clip:get": { request: { projectId: string; clipId: string }; response: Result<{ clip: ClipDetail }> };
+  "clip:update": { request: { projectId: string; clipId: string; patch: ClipPatch }; response: Result<{ clip: ClipDetail }> };
+  "clip:reset": { request: { projectId: string; clipId: string }; response: Result<{ clip: ClipDetail }> };
+  "clip:rerender": { request: { projectId: string; clipIds: string[] }; response: Result<{ job: Job }> };
+  "clip:export": { request: { projectId: string; clipIds: string[]; folder?: string }; response: Result<{ folder: string; files: number }> };
   "job:list": { request: void; response: Job[] };
   "job:start": { request: { projectId: string }; response: Result<{ job: Job }> };
   "job:cancel": { request: { jobId: string }; response: Result };
@@ -158,6 +202,8 @@ export type {
   KeyStatus,
   SettingsView,
   ClipperApi,
+  ClipDetail,
+  ClipPatch,
   ClipResult,
   EventPayloadMapping,
   EventPushMapping,

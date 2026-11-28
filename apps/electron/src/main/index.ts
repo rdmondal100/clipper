@@ -6,6 +6,7 @@ import { ipcBroadcast } from "./utils/ipc";
 import { openDatabase } from "./db";
 import type { Database } from "./db";
 import { hardwareProfile } from "./hardware";
+import { createClipService, safeFolderName } from "./clips/service";
 import { registerIpc } from "./ipc";
 import { createAppJobs, preflight } from "./jobs";
 import { createProjectService, getProjectRow } from "./projects";
@@ -89,6 +90,8 @@ async function start() {
   registerMediaProtocol((projectId) => getProjectRow(db, projectId)?.dir);
   registerIpc({
     projects,
+    clips: createClipService({ projectDir: (projectId) => getProjectRow(db, projectId)?.dir, captionStyles, log }),
+    exportFolder: (name) => join(app.getPath("videos"), "Clipper", safeFolderName(name)),
     jobs,
     settings,
     keys,

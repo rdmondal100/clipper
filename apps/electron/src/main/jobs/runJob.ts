@@ -48,6 +48,7 @@ async function runJob(message: StartMessage, deps: RunJobDeps): Promise<void> {
     });
     const result = await pipeline.run(message.projectDir, {
       jobId: message.jobId,
+      ...(message.clipIds ? { clipIds: message.clipIds } : {}),
       signal,
       onProgress: (update) => {
         const { stage, clipId, stageProgress, overall, note } = update;

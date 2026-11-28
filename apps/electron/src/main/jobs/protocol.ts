@@ -13,6 +13,7 @@ const StartMessageSchema = z.object({
   fontsDir: z.string(),
   modelsDir: z.string(),
   faceModel: z.string().optional(), // SPEC-080
+  clipIds: z.array(z.string().min(1)).min(1).optional(), // SPEC-150: re-render just these clips
   presets: z.array(PresetSchema),
   captionStyles: CaptionStylesFileSchema.optional(), // SPEC-090 R8
   llm: z.object({ config: LlmProviderConfigSchema, key: z.string().optional() }).optional(),

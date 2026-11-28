@@ -34,6 +34,8 @@ const MIGRATIONS: readonly string[] = [
     value TEXT NOT NULL
   );
   `,
+  // SPEC-150: a "clips" job re-renders only these clips (JSON array); NULL = the whole project
+  `ALTER TABLE jobs ADD COLUMN clip_ids TEXT;`,
 ];
 
 export { MIGRATIONS };

@@ -172,13 +172,16 @@ function isSplit(first: Track | undefined, second: Track | undefined, sampleCoun
 }
 
 // the layout table plus each layout's crops
-function planReframe(samples: readonly FaceSample[], source: Source): ReframePlan {
+// `forced` is the review editor's layout override (SPEC-150 R8); split without two people becomes fill
+function planReframe(samples: readonly FaceSample[], source: Source, forced?: Layout): ReframePlan {
   if (source.width / source.height <= 9 / 16 + 0.01) return { layout: "fill", crops: [centredCrop(source)] };
+  if (forced === "fit-blur") return { layout: "fit-blur", crops: [] };
   const withFaces = samples.filter((sample) => sample.faces.length > 0).length;
-  if (samples.length === 0 || withFaces < MIN_PRESENCE * samples.length) return { layout: "fit-blur", crops: [] };
+  if (!forced && (samples.length === 0 || withFaces < MIN_PRESENCE * samples.length)) return { layout: "fit-blur", crops: [] };
   const tracks = rankTracks(buildTracks(samples));
   const [first, second] = tracks;
-  if (isSplit(first, second, samples.length, source) && first && second) {
+  const split = forced === "split" ? first !== undefined && second !== undefined : !forced && isSplit(first, second, samples.length, source);
+  if (split && first && second) {
     const [left, right] = [first, second].sort((a, b) => median(a.points.map((point) => point.cx)) - median(b.points.map((point) => point.cx)));
     return { layout: "split", crops: [splitCrop(left as Track, source), splitCrop(right as Track, source)] };
   }

@@ -120,6 +120,22 @@ describe("job queue (SPEC-120)", () => {
     expect(worker.killed()).toBe(true);
   });
 
+  it("runs a clip re-render job with its clip IDs, and refuses one while the project is busy (SPEC-150)", async () => {
+    const builtFor: Job[] = [];
+    const jobs = queue({ buildStart: async (job) => (builtFor.push(job), { ok: true, message: startMessage(job) }) });
+    const clips = jobs.enqueue("p1", { clipIds: ["c02", "c05"] });
+    expect(clips).toMatchObject({ ok: true, job: { kind: "clips", clipIds: ["c02", "c05"] } });
+    expect(jobs.enqueue("p1", { clipIds: ["c01"] })).toEqual({ ok: false, message: "This project is already being processed. Re-render when it finishes." });
+    const worker = await started(1);
+    expect(builtFor[0]).toMatchObject({ kind: "clips", clipIds: ["c02", "c05"] }); // buildStartMessage passes them on
+    worker.reply({ type: "result", result: { ok: true, jobId: clips.ok ? clips.job.id : "" } });
+    await vi.waitFor(() => expect(getJob(db, clips.ok ? clips.job.id : "")?.status).toBe("done"));
+    // a full job afterwards has no clip IDs
+    const full = jobs.enqueue("p1");
+    expect(full).toMatchObject({ ok: true, job: { kind: "full" } });
+    expect(full.ok ? full.job : undefined).not.toHaveProperty("clipIds");
+  });
+
   it("stores and pushes progress and warnings; the result sets the final status (R8)", async () => {
     const jobs = queue();
     const result = jobs.enqueue("p1");

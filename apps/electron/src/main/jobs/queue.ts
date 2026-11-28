@@ -36,6 +36,7 @@ const MESSAGES = {
   notFound: "This job no longer exists.",
   finished: "This job has already finished.",
   noProject: "This project no longer exists.",
+  busy: "This project is already being processed. Re-render when it finishes.",
 };
 
 const STOP_TIMEOUT_MS = 5000; // R9
@@ -180,11 +181,13 @@ function createJobQueue(deps: QueueDeps) {
 
   return {
     // R5: one queued or running job per project
-    enqueue(projectId: string): Result<{ job: Job }> {
+    // SPEC-150: clipIds re-renders only those clips; it waits for nothing, so a busy project says so
+    enqueue(projectId: string, options: { clipIds?: string[] } = {}): Result<{ job: Job }> {
       if (!getProjectRow(db, projectId)) return { ok: false, message: MESSAGES.noProject };
       const active = activeJobOf(db, projectId);
+      if (active && options.clipIds) return { ok: false, message: MESSAGES.busy };
       if (active) return { ok: true, job: active };
-      const job = insertJob(db, projectId, now());
+      const job = insertJob(db, projectId, now(), options.clipIds);
       deps.onChanged(job);
       void pump();
       return { ok: true, job };
