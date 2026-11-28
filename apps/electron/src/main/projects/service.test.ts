@@ -106,7 +106,7 @@ describe("project service (SPEC-120 R3, R4)", () => {
 
     const detail = await projects.detail(created.project.id);
     const thumbnail = `media://project/${created.project.id}/exports/c01_youtube-shorts.jpg`;
-    expect(detail).toMatchObject({ sourceMissing: false, settings: SETTINGS, thumbnail });
+    expect(detail).toMatchObject({ sourceMissing: false, settings: SETTINGS, thumbnail, clipCount: 1 });
     expect(detail?.clips).toEqual([
       {
         id: "c01",

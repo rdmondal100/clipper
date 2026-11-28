@@ -57,7 +57,7 @@
 | **push** `job:changed` | `Job` |
 | **push** `job:progress` | `JobProgress` |
 
-`ProjectSummary = { id, name, dir, language, sourceName, createdAt, thumbnail?: string }`
+`ProjectSummary = { id, name, dir, language, sourceName, createdAt, clipCount, thumbnail?: string }`
 (`thumbnail` is a `media://` URL, the first exported clip's thumbnail).
 `ProjectDetail = ProjectSummary & { settings: Project["settings"], clips: ClipResult[],
 sourceMissing: boolean }` with `ClipResult = { id, title, hook, start, end, total, flags,

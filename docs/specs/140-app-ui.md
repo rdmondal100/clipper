@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Ready |
+| **Status** | Done, except two manual checks: clicking Quit in the close dialog, and bn/hi runs (see Implementation notes) |
 | **Milestone** | M3 |
 | **Depends on** | SPEC-001, SPEC-120, SPEC-130, SPEC-155 |
 | **Code** | `src/renderer/src/pages/` (`ProjectsPage`, `NewProjectPage`, `ProjectPage`, `settings/`), `components/`, `store/`, `hooks/`, `lib/` |
@@ -90,13 +90,13 @@ A job failure appears on the Project page (R2's "Failed" plus the stage and mess
 
 ## Acceptance criteria
 
-- [ ] New project can't start without a video or a language, or while preflight has problems.
-- [ ] Project status per R2 for every job status (`status.test.ts`).
-- [ ] Stage list per R8, including skipped (cached) stages and per-clip notes (`stages.test.ts`).
-- [ ] ETA per R7 (`eta.test.ts`).
+- [x] New project can't start without a video or a language, or while preflight has problems.
+- [x] Project status per R2 for every job status (`status.test.ts`).
+- [x] Stage list per R8, including skipped (cached) stages and per-clip notes (`stages.test.ts`).
+- [x] ETA per R7 (`eta.test.ts`).
 - [ ] Closing the window during processing asks; Quit pauses the job, which resumes on the next
       start (decided: no tray icon; R9).
-- [ ] A failed job shows the stage, the message and a Retry that resumes (not restarts).
+- [x] A failed job shows the stage, the message and a Retry that resumes (not restarts).
 - [ ] End-to-end check on the built app: Settings (provider + key), New project with a real video,
       progress updates live, clips listed and playable. Screenshots of each page for bn, en, hi
       titles.
@@ -106,3 +106,52 @@ A job failure appears on the Project page (R2's "Failed" plus the stage and mess
 Pure renderer helpers (`lib/status.ts`, `lib/stages.ts`, `lib/eta.ts`) under Vitest in Node.
 The pages are checked end to end on the built app driven over the Chrome DevTools Protocol
 (`--remote-debugging-port`), with screenshots.
+
+## Implementation notes
+
+- Code: `App.tsx` (shell + current page), `components/` (`AppShell`, `LanguageBadge`,
+  `StatusBadge`, `PrivacyLabel`, `ErrorAlert`), `hooks/useSync.ts` (loads the mirrors, listens to
+  `job:changed` / `job:progress`, refreshes the project list when a run ends),
+  `hooks/useFileDrop.ts`, `store/` (`navStore`, `jobsStore`, `projectsStore`, `settingsStore`),
+  `lib/` (`api`, `strings`, `status`, `stages`, `eta`), `pages/` (`ProjectsPage`, `NewProjectPage`,
+  `ProjectPage`, `settings/*` for SPEC-155). The M0 placeholders `useAppInfo` and `appStore` are
+  gone.
+- shadcn components added with `npx shadcn@4.23.0 add …`: alert, alert-dialog, button, checkbox,
+  dialog, dropdown-menu, input, label, progress, radio-group, select, separator, skeleton, tabs,
+  toggle, toggle-group, tooltip. No new npm dependency (radix-ui was already installed).
+- `ProjectSummary` gained `clipCount` (SPEC-130 updated) so the list can say "Ready · 5 clips".
+- The stage list shows the stages the pipeline really runs today (no reframe until SPEC-080).
+  Elapsed time and ETA count from the job's first start (`startedAt` survives a requeue).
+- New project re-runs `job:preflight` when the language changes and whenever the window regains
+  focus, because the fix (a model file, a key) usually happens outside the page.
+- Drag and drop goes through `window.clipper.pathForFile` (Electron `webUtils`).
+- Close guard (R9): `mainWindow.ts` takes a `closeGuard`; `index.ts` asks with a native message box
+  while `jobs.isBusy()`, and on Quit awaits `jobs.pause()` before closing.
+
+**End-to-end check (2026-11-28, built app over CDP, `--user-data-dir` in the scratch folder):**
+
+- Source: a 94.6 s English talk synthesized with Windows' SAPI voice over a 1920×1080 testsrc2
+  video, named `আমার talk.mp4` (Bangla + space in the path). LLM: a local OpenAI-compatible stand-in
+  server that answers Test connection and the highlights prompts from what the prompt says, so the
+  real HTTP path (AI SDK, structured output) ran. Transcription: local whisper `base`.
+- Through the UI: added the provider in the dialog (OpenAI-compatible), Test connection passed all
+  five checks, set English to whisper `base` and saved, dropped the video onto New project
+  (CDP drag event with a file), chose English, Make clips. Progress updated live; the run made 2
+  clips with burned-in captions and thumbnails; the Projects card shows the thumbnail and
+  "Ready · 2 clips". The projects folder was set through `settings:update` because native folder
+  pickers can't be driven over CDP.
+- Kill during transcribe (process killed) and reopen: the job was running again at once, and its
+  log says "Skipped ingest (cached)".
+- Failure and Retry: with the LLM server stopped, the page showed "Failed while: Find highlights"
+  with SPEC-110's "Can't reach Fake LLM…" message; after starting it, Retry's log skipped ingest,
+  transcribe and segment and the run finished.
+- Close guard: a real WM_CLOSE (what the X button sends) during a job left the app running with
+  the question shown. A `window.close()` from the page itself is not guarded, but our page never
+  calls it.
+
+**Not checked automatically (to do by hand):** clicking **Quit** in that native dialog (SendKeys
+didn't reach it; the pause logic itself is covered by `queue.test.ts`), **Play** opening the
+default player (it calls `shell.openPath` on a file the render tests already verify), and bn/hi
+runs with native-script titles: those need a Bangla/Hindi recording, a large whisper model or a
+cloud transcription key, and a real LLM. The UI's Bangla/Hindi text (language buttons, badges,
+project names, Test connection's language lines) renders correctly in the screenshots.

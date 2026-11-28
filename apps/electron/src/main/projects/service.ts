@@ -66,6 +66,7 @@ function summary(row: ProjectRow, clips: ClipResult[]): ProjectSummary {
     language: row.language,
     sourceName: basename(row.sourcePath),
     createdAt: row.createdAt,
+    clipCount: clips.length,
     ...(thumbnail ? { thumbnail } : {}),
   };
 }

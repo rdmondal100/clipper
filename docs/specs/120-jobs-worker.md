@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Done, except the manual kill-and-reopen check (run with SPEC-140's end-to-end check) |
+| **Status** | Done |
 | **Milestone** | M3 |
 | **Depends on** | SPEC-010, SPEC-020, SPEC-110, SPEC-160 (same pipeline wiring), ADR-0005, ADR-0008 |
 | **Code** | `src/main/db/` (`database.ts`, `migrations.ts`), `src/main/projects/` (`repo.ts`, `service.ts`), `src/main/jobs/` (`repo.ts`, `queue.ts`, `preflight.ts`, `protocol.ts`, `runJob.ts`, `worker.ts`, `spawn.ts`) |
@@ -169,7 +169,7 @@ language). Nothing else in the queue depends on the language.
 - [x] Preflight reports each missing piece, per language (`preflight.test.ts`, bn/en/hi).
 - [x] `runJob` runs the real pipeline with fake stages' dependencies and posts progress, warnings
       and one result; cancel gives a cancelled result (`runJob.test.ts`).
-- [ ] Manual: kill the app (Task Manager) during transcribe, reopen: the job continues and the
+- [x] Manual: kill the app (Task Manager) during transcribe, reopen: the job continues and the
       log says the earlier stages were skipped.
 
 ## Test plan

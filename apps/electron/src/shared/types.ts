@@ -51,6 +51,7 @@ type ProjectSummary = {
   language: LanguageCode;
   sourceName: string;
   createdAt: string;
+  clipCount: number; // finished clips (0 until a run completes)
   thumbnail?: string;
 };
 

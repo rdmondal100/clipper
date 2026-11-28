@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Ready (M3 part); M5 part (onboarding, model downloads) Draft |
+| **Status** | Done (M3 part); M5 part (onboarding, model downloads) Draft |
 | **Milestone** | M3 (settings, profiles), M5 (onboarding, model downloads) |
 | **Depends on** | SPEC-100 (encoders), SPEC-110, SPEC-120 (settings table), SPEC-170; SPEC-180 (final default models) |
 | **Code** | `src/main/settings/` (`store.ts`, `view.ts`), `src/main/hardware/` (`profile.ts`, `detect.ts`), `src/renderer/src/pages/settings/` |
@@ -125,16 +125,16 @@ names are shown in their own script with `lang` set.
 
 ## Acceptance criteria (M3)
 
-- [ ] Defaults come back from an empty database; a stored invalid row falls back to defaults
+- [x] Defaults come back from an empty database; a stored invalid row falls back to defaults
       (`store.test.ts`).
-- [ ] `update` validates ids, the active LLM, language assignments and length limits, and saves
+- [x] `update` validates ids, the active LLM, language assignments and length limits, and saves
       nothing on error.
-- [ ] Removing a provider removes its key.
-- [ ] The view never contains a key (checked by searching the serialized view for the key).
-- [ ] Installed whisper models are listed from the models folder.
-- [ ] `recommendProfile` picks lite/balanced/power at the boundaries (5.9 / 6 / 11.9 / 12 GB and
+- [x] Removing a provider removes its key.
+- [x] The view never contains a key (checked by searching the serialized view for the key).
+- [x] Installed whisper models are listed from the models folder.
+- [x] `recommendProfile` picks lite/balanced/power at the boundaries (5.9 / 6 / 11.9 / 12 GB and
       unknown) (`profile.test.ts`).
-- [ ] Manual (SPEC-140 end-to-end check): add a provider and key in the Settings page, test the
+- [x] Manual (SPEC-140 end-to-end check): add a provider and key in the Settings page, test the
       connection, pick transcription per language.
 
 ## Implementation notes (M3)
@@ -153,6 +153,16 @@ names are shown in their own script with `lang` set.
   `nvidia-smi` runs only when an NVIDIA device (vendor 0x10DE) is present, with a 3 s timeout.
 - The encoder comes from SPEC-100's `chooseEncoder`, so the test encodes run once per app start
   and are shared with rendering.
+- Settings page: `pages/settings/` (`SettingsPage` with tabs, `AiSection` with the provider
+  dialog and Test connection report, `TranscriptionSection` with per-language choices and cloud
+  providers, `OutputSection`, `SystemSections` for Performance and About, `shared.tsx` for the
+  Save bar). A new provider gets the id `<kind>-<6 random chars>`; the first one added becomes
+  the one in use. Deleting the provider in use makes the next one active.
+- Checked on the built app (2026-11-28): an OpenAI-compatible provider added in the dialog passed
+  Test connection with all five checks; English set to whisper `base` was saved and used by the
+  job; an Anthropic provider saved with a dummy key shows "Key saved ··9f3k", and neither the
+  page text nor `settings:get` contains the key (`keys.bin` holds it encrypted). Test connection
+  was not run against Anthropic (it would send the dummy key out).
 
 ## Onboarding (M5, Draft)
 
