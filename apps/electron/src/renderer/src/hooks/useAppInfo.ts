@@ -7,7 +7,7 @@ function useAppInfo() {
   const setInfo = useAppStore((store) => store.setInfo);
 
   useEffect(() => {
-    void window.clipper.getInfo().then(setInfo);
+    void window.clipper.invoke("app:get-info").then(setInfo);
   }, [setInfo]);
 
   return info;

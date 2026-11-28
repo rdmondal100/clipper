@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Ready (M3 channels); M4–M5 channels are added by their specs |
+| **Status** | Done (M3 channels), except the 2-hour seek check (M4, with the player) |
 | **Milestone** | M3 |
 | **Depends on** | SPEC-002, SPEC-120, SPEC-155 |
 | **Code** | `src/shared/types.ts`, `src/main/ipc.ts`, `src/main/utils/ipc.ts`, `src/preload/index.ts`, `src/main/protocol.ts`, `src/main/mediaPath.ts` |
@@ -25,8 +25,10 @@
   message a user can act on. Unexpected errors are logged in main and returned as "Something went
   wrong: <message>".
 - R3. Keys only go renderer → main (`provider:set-key`); no response or push ever contains one.
-- R4. The preload exposes exactly the channels below, plus `pathForFile(file)` (Electron's
-  `webUtils.getPathForFile`, because a sandboxed page can't read `File.path` for drag and drop).
+- R4. The preload exposes `window.clipper = { invoke(channel, request?), on(channel, listener),
+  pathForFile(file) }`. `invoke` and `on` forward only the channels below (a runtime list that the
+  compiler checks against the mappings) and reject any other name. `pathForFile` is Electron's
+  `webUtils.getPathForFile`, because a sandboxed page can't read `File.path` for drag and drop.
 
 ## M3 channels
 
@@ -79,10 +81,38 @@ Later milestones add `clip:list`, `clip:update`, `clip:re-render`, `clip:export`
 
 ## Acceptance criteria
 
-- [ ] Every channel in `ipc.ts` exists in `EventPayloadMapping` and in the preload (compile-time:
+- [x] Every channel in `ipc.ts` exists in `EventPayloadMapping` and in the preload (compile-time:
       `ClipperApi` is derived from the mapping, so a missing one fails `typecheck`).
-- [ ] `resolveMediaPath` refuses `..`, encoded `%2e%2e`, absolute paths, backslashes, drive letters
+- [x] `resolveMediaPath` refuses `..`, encoded `%2e%2e`, absolute paths, backslashes, drive letters
       and unknown projects (`mediaPath.test.ts`).
-- [ ] `parseRange` handles the three forms, clamps the end and rejects out-of-range starts.
-- [ ] Request schemas reject bad input with a result, not an exception (`ipcSchemas.test.ts`).
+- [x] `parseRange` handles the three forms, clamps the end and rejects out-of-range starts.
+- [x] Request schemas reject bad input with a result, not an exception (`ipcSchemas.test.ts`).
 - [ ] (M4, with the player) Seeking to the last minute of a 2-hour proxy starts playback within 1 s.
+
+## Implementation notes (M3)
+
+- `shared/types.ts` holds the mappings plus `RequestOf`, `ResponseOf` and `InvokeArgs` (no argument
+  for `void` requests). `shared/channels.ts` lists the channel names at runtime with
+  `satisfies Record<InvokeChannel, true>`, so adding a channel to the mapping without listing it
+  (or the reverse) fails `typecheck`.
+- `ipc.ts` builds one handler per channel in an object typed `{ [K in InvokeChannel]: … }`, so a
+  missing handler fails `typecheck` too. `ipcSchemas.ts` has one Zod schema per channel (`null` for
+  no request); its test checks it covers every channel name.
+- `RESULT_CHANNELS` lists the channels whose response is a `Result`: for those, a bad request or an
+  unexpected error comes back as `{ ok: false, message }`; other channels reject the promise. A bad
+  request's message names the field and the problem but never echoes the value (a key could be in
+  it).
+- `provider:set-key` only accepts ids of saved providers ("Save this provider first"), so keys
+  can't pile up for providers that don't exist.
+- `project:create` also saves the language as `lastLanguage` (SPEC-140 pre-selects it).
+- `media://` is registered as privileged (`standard`, `secure`, `supportFetchAPI`, `stream`) before
+  `ready`. The page's CSP keeps `connect-src 'self'`, so the page can't `fetch` media URLs, only
+  load them in `<img>` and `<video>`. The URL parser already removes `..` segments; the resolver
+  still refuses any it sees, plus encoded slashes and backslashes.
+- `index.ts` is the composition root: database (error dialog and quit when it can't open), key
+  store, settings, presets (read once), the job queue with `job:changed` / `job:progress`
+  broadcasts, projects, the media protocol, IPC, and the window with SPEC-140's close guard. It
+  calls `jobs.recover()` last.
+- Checked on the built app over the DevTools protocol (2026-11-28): every read channel answers,
+  a bad request gets a result, an unknown channel is rejected by the preload, hardware detection
+  finds the Intel GPU and `h264_qsv`, and a `media://` URL for an unknown project fails to load.

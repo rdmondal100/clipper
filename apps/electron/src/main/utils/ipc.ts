@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain, type WebContents, type WebFrameMain } from "electron";
-import type { EventPayloadMapping, EventPushMapping, InvokeChannel, PushChannel } from "@shared/types";
+import type { EventPushMapping, PushChannel } from "@shared/types";
 import { rendererUrl } from "./paths";
 
 // only our own page may call IPC: the dev server's origin, or the exact built file
@@ -12,14 +12,9 @@ function validateEventFrame(frame: WebFrameMain | null) {
   if (!ok) throw new Error(`Blocked IPC from ${frame.url}`);
 }
 
-// typed ipcMain.handle: the handler gets the request and returns the channel's response
-function ipcMainHandle<Key extends InvokeChannel>(
-  key: Key,
-  handler: (
-    request: EventPayloadMapping[Key]["request"],
-  ) => EventPayloadMapping[Key]["response"] | Promise<EventPayloadMapping[Key]["response"]>,
-) {
-  ipcMain.handle(key, (event, request: EventPayloadMapping[Key]["request"]) => {
+// ipcMain.handle for our page only; ipc.ts parses the request (SPEC-130 R1) before its handler runs
+function ipcMainHandle(channel: string, handler: (request: unknown) => unknown) {
+  ipcMain.handle(channel, (event, request: unknown) => {
     validateEventFrame(event.senderFrame);
     return handler(request);
   });

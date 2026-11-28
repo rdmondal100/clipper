@@ -1,27 +1,23 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
-import type { ClipperApi, EventPayloadMapping, EventPushMapping, InvokeChannel, PushChannel } from "@shared/types";
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from "electron";
+import { isInvokeChannel, isPushChannel } from "@shared/channels";
+import type { ClipperApi, EventPushMapping, PushChannel } from "@shared/types";
 
-// typed ipcRenderer.invoke: the channel decides the request and the response
-function ipcInvoke<Key extends InvokeChannel>(
-  key: Key,
-  request?: EventPayloadMapping[Key]["request"],
-): Promise<EventPayloadMapping[Key]["response"]> {
-  return ipcRenderer.invoke(key, request);
-}
-
-// typed listener for pushes from main; returns a function that removes it (used from M3: job:progress)
-function ipcOn<Key extends PushChannel>(key: Key, listener: (payload: EventPushMapping[Key]) => void) {
-  const wrapped = (_event: IpcRendererEvent, payload: EventPushMapping[Key]) => listener(payload);
-  ipcRenderer.on(key, wrapped);
-  return () => {
-    ipcRenderer.off(key, wrapped);
-  };
-}
-void ipcOn;
-
-// the only bridge to the main process; the page gets no Node or Electron access
+// SPEC-130 R4: the only bridge to main. Channel names are checked against the declared lists, so
+// the page can't reach any other ipcMain handler even if its code were changed
 const clipper: ClipperApi = {
-  getInfo: () => ipcInvoke("app:get-info"),
+  invoke: (channel, ...args) => {
+    if (!isInvokeChannel(channel)) return Promise.reject(new Error(`Unknown channel ${String(channel)}`));
+    return ipcRenderer.invoke(channel, ...args);
+  },
+  on: <Key extends PushChannel>(channel: Key, listener: (payload: EventPushMapping[Key]) => void) => {
+    if (!isPushChannel(channel)) throw new Error(`Unknown push channel ${String(channel)}`);
+    const wrapped = (_event: IpcRendererEvent, payload: EventPushMapping[Key]) => listener(payload);
+    ipcRenderer.on(channel, wrapped);
+    return () => {
+      ipcRenderer.off(channel, wrapped);
+    };
+  },
+  pathForFile: (file) => webUtils.getPathForFile(file),
 };
 
 contextBridge.exposeInMainWorld("clipper", clipper);

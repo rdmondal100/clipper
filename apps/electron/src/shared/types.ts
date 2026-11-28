@@ -1,11 +1,12 @@
 // shared by main, preload and renderer: every IPC channel and the data it carries (SPEC-130)
 import type { LanguageCode, WhisperModel } from "./languages";
 import type { Privacy } from "./providers";
-import type { AppSettings, Clip, CloudTranscriptionConfig, LlmProviderConfig, PresetId, Project, StageName, TranscriptionChoice } from "./schemas";
+import type { AppSettings, Clip, CloudTranscriptionConfig, LlmProviderConfig, PresetId, Project, SettingsPatch, StageName, TranscriptionChoice } from "./schemas";
 
 type AppInfo = {
   version: string;
   isDev: boolean;
+  versions: { electron: string; chrome: string; node: string };
 };
 
 // IPC can't carry thrown errors cleanly, so actions that can fail return a result
@@ -101,23 +102,49 @@ type HardwareProfile = {
   reasons: string[];
 };
 
-// renderer → main: each channel's request and response
+// renderer → main: each channel's request and response (SPEC-130's table)
 type EventPayloadMapping = {
   "app:get-info": { request: void; response: AppInfo };
-  // SPEC-130 lists the channels added in M3–M5 (project:*, job:*, clip:*, settings:*, provider:*)
+  "dialog:pick-video": { request: void; response: { path: string; name: string } | null };
+  "dialog:pick-folder": { request: void; response: string | null };
+  "project:list": { request: void; response: ProjectSummary[] };
+  "project:get": { request: { id: string }; response: ProjectDetail | null };
+  "project:create": { request: { sourcePath: string; language: LanguageCode; settings: Project["settings"] }; response: Result<{ project: ProjectSummary }> };
+  "project:delete": { request: { id: string }; response: Result };
+  "project:open-folder": { request: { id: string; sub?: "exports" }; response: Result };
+  "clip:reveal": { request: { projectId: string; file: string }; response: Result };
+  "clip:open": { request: { projectId: string; file: string }; response: Result };
+  "job:list": { request: void; response: Job[] };
+  "job:start": { request: { projectId: string }; response: Result<{ job: Job }> };
+  "job:cancel": { request: { jobId: string }; response: Result };
+  "job:preflight": { request: { language: LanguageCode }; response: { problems: string[] } };
+  "settings:get": { request: void; response: SettingsView };
+  "settings:update": { request: SettingsPatch; response: Result<{ settings: SettingsView }> };
+  "provider:set-key": { request: { providerId: string; key: string }; response: Result };
+  "provider:clear-key": { request: { providerId: string }; response: Result };
+  "provider:test": { request: { providerId: string }; response: Result<{ report: ConnectionReport }> };
+  "hardware:get-profile": { request: void; response: HardwareProfile };
 };
 
-// main → renderer pushes; job:progress and job:changed arrive in M3 (SPEC-120)
+// main → renderer pushes (SPEC-120 R8)
 type EventPushMapping = {
-  "app:noop": never; // placeholder so the push helpers type-check before the first real push
+  "job:changed": Job;
+  "job:progress": JobProgress;
 };
 
 type InvokeChannel = keyof EventPayloadMapping;
 type PushChannel = keyof EventPushMapping;
+type RequestOf<Key extends InvokeChannel> = EventPayloadMapping[Key]["request"];
+type ResponseOf<Key extends InvokeChannel> = EventPayloadMapping[Key]["response"];
 
-// window.clipper, exposed by src/preload/index.ts
+// a channel without a request takes no argument
+type InvokeArgs<Key extends InvokeChannel> = RequestOf<Key> extends void ? [] : [request: RequestOf<Key>];
+
+// window.clipper, exposed by src/preload/index.ts (SPEC-130 R4)
 type ClipperApi = {
-  getInfo: () => Promise<AppInfo>;
+  invoke: <Key extends InvokeChannel>(channel: Key, ...args: InvokeArgs<Key>) => Promise<ResponseOf<Key>>;
+  on: <Key extends PushChannel>(channel: Key, listener: (payload: EventPushMapping[Key]) => void) => () => void;
+  pathForFile: (file: File) => string; // drag and drop: a sandboxed page can't read File.path
 };
 
 export type {
@@ -131,6 +158,7 @@ export type {
   ClipResult,
   EventPayloadMapping,
   EventPushMapping,
+  InvokeArgs,
   InvokeChannel,
   Job,
   JobProgress,
@@ -138,5 +166,7 @@ export type {
   ProjectDetail,
   ProjectSummary,
   PushChannel,
+  RequestOf,
+  ResponseOf,
   Result,
 };

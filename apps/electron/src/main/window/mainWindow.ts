@@ -6,7 +6,10 @@ const SIZE = { width: 1280, height: 800, minWidth: 1024, minHeight: 680 };
 
 let mainWindow: BrowserWindow | null = null;
 
-function createMainWindow(icon: NativeImage) {
+// SPEC-140 R9: answers whether the window may close now (it asks the user while a job runs)
+type CloseGuard = () => Promise<boolean>;
+
+function createMainWindow(icon: NativeImage, closeGuard?: CloseGuard) {
   mainWindow = new BrowserWindow({
     ...SIZE,
     show: false,
@@ -21,7 +24,16 @@ function createMainWindow(icon: NativeImage) {
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
-  // SPEC-140 decides whether closing during a job hides to the tray instead
+  let allowClose = false;
+  mainWindow.on("close", (event) => {
+    if (allowClose || !closeGuard) return;
+    event.preventDefault();
+    void closeGuard().then((ok) => {
+      if (!ok) return;
+      allowClose = true;
+      mainWindow?.close();
+    });
+  });
 
   lockNavigation(mainWindow.webContents);
 

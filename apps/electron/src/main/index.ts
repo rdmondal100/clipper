@@ -1,26 +1,131 @@
-import { app, BrowserWindow, nativeImage } from "electron";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { app, BrowserWindow, dialog, nativeImage, safeStorage, shell } from "electron";
+import type { Preset } from "@shared/schemas";
+import { ipcBroadcast } from "./utils/ipc";
+import { openDatabase } from "./db";
+import type { Database } from "./db";
+import { hardwareProfile } from "./hardware";
 import { registerIpc } from "./ipc";
-import { iconPath } from "./utils/paths";
-import { createMainWindow, showMainWindow } from "./window/mainWindow";
+import { createAppJobs, preflight } from "./jobs";
+import { createProjectService, getProjectRow } from "./projects";
+import { readPresets } from "./pipeline/render/presets";
+import { registerMediaProtocol, registerMediaScheme } from "./protocol";
+import { buildSettingsView, createKeyStore, createSettingsStore, testProvider } from "./settings";
+import { createConsoleLogger } from "./utils/log";
+import {
+  binDir,
+  databasePath,
+  defaultProjectsRoot,
+  fontsDir,
+  iconPath,
+  keysFilePath,
+  modelsDir,
+  presetsPath,
+  workerPath,
+} from "./utils/paths";
+import { createMainWindow, getMainWindow, showMainWindow } from "./window/mainWindow";
+
+const EXE = ".exe";
+const TEST_CONNECTION_TIMEOUT_MS = 10 * 60 * 1000; // several calls, each with SPEC-110 R4's own timeout
+
+const QUIT_PROMPT = {
+  message: "Clipper is still making clips. Quit anyway?",
+  detail: "The job continues from where it stopped next time you open Clipper.",
+  buttons: ["Keep working", "Quit"],
+};
+
+// SPEC-120 / SPEC-130 / SPEC-155: build every service once, wire IPC and pushes, open the window
+async function start() {
+  const log = createConsoleLogger("main");
+  let db: Database;
+  try {
+    db = openDatabase(databasePath());
+  } catch (error) {
+    dialog.showErrorBox("Clipper can't open its database", error instanceof Error ? error.message : String(error));
+    app.quit();
+    return;
+  }
+
+  const dir = binDir();
+  const bins = { ffmpeg: join(dir, `ffmpeg${EXE}`), ffprobe: join(dir, `ffprobe${EXE}`), whisperCli: join(dir, `whisper-cli${EXE}`), ytDlp: join(dir, `yt-dlp${EXE}`) };
+  let presetsCache: Preset[] | undefined;
+  const presets = async () => (presetsCache ??= await readPresets(presetsPath(), log));
+
+  const keys = createKeyStore({ safeStorage, file: keysFilePath(), log });
+  const settings = createSettingsStore({ db, keys, log });
+  const projectsRoot = () => settings.get().projectsRoot ?? defaultProjectsRoot();
+
+  const jobs = createAppJobs({
+    db,
+    workerPath: workerPath(),
+    log,
+    settings: () => settings.get(),
+    keys,
+    bins,
+    fontsDir: fontsDir(),
+    modelsDir: modelsDir(),
+    presets,
+    onChanged: (job) => ipcBroadcast("job:changed", job),
+    onProgress: (progress) => ipcBroadcast("job:progress", progress),
+    isWindowFocused: () => getMainWindow()?.isFocused() ?? false,
+  });
+
+  const projects = createProjectService({
+    db,
+    projectsRoot,
+    trashItem: (path) => shell.trashItem(path),
+    hasActiveJob: (projectId) => jobs.hasActiveJob(projectId),
+    log,
+  });
+
+  registerMediaProtocol((projectId) => getProjectRow(db, projectId)?.dir);
+  registerIpc({
+    projects,
+    jobs,
+    settings,
+    keys,
+    settingsView: async () =>
+      buildSettingsView(settings.get(), { keys, modelsDir: modelsDir(), defaultProjectsRoot: defaultProjectsRoot(), presets: await presets() }),
+    preflight: (language) =>
+      preflight(language, { settings: settings.get(), bins, modelsDir: modelsDir(), exists: existsSync, hasKey: async (id) => (await keys.get(id)) !== undefined }),
+    testProvider: (providerId) => testProvider(providerId, { settings: settings.get(), keys, signal: AbortSignal.timeout(TEST_CONNECTION_TIMEOUT_MS) }),
+    hardware: () => hardwareProfile(bins.ffmpeg),
+    window: getMainWindow,
+    log,
+  });
+
+  // SPEC-140 R9: closing mid-job asks, and Quit pauses the job so it resumes next time
+  async function mayClose() {
+    if (!jobs.isBusy()) return true;
+    const window = getMainWindow();
+    const options = { type: "warning" as const, ...QUIT_PROMPT, defaultId: 0, cancelId: 0, noLink: true };
+    const { response } = window ? await dialog.showMessageBox(window, options) : await dialog.showMessageBox(options);
+    if (response !== 1) return false;
+    await jobs.pause();
+    return true;
+  }
+
+  const icon = nativeImage.createFromPath(iconPath());
+  createMainWindow(icon, mayClose);
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createMainWindow(icon, mayClose);
+  });
+
+  // SPEC-120 R10: jobs that were running when Clipper stopped continue now
+  jobs.recover();
+}
 
 // one instance: a second launch focuses the first window and exits
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  registerMediaScheme(); // before "ready" (SPEC-130)
   app.on("second-instance", () => showMainWindow());
-
   app.on("window-all-closed", () => app.quit());
 
   void app.whenReady().then(() => {
     app.setAppUserModelId("com.clipper.desktop");
-    registerIpc();
-    // SPEC-130: registerMediaProtocol() goes here, before the first window loads
-
-    const icon = nativeImage.createFromPath(iconPath());
-    createMainWindow(icon);
-
-    app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) createMainWindow(icon);
-    });
+    return start();
   });
 }
