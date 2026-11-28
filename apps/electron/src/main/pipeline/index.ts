@@ -6,6 +6,7 @@ import { createIngestStage } from "./ingest";
 import type { Logger } from "./log";
 import { createRunner } from "./runner";
 import { createSegmentStage } from "./segment";
+import { createSnapStage } from "./snap";
 import type { Stage } from "./stage";
 import { createTranscribeStage } from "./transcribe";
 
@@ -21,13 +22,14 @@ type PipelineDeps = {
 };
 
 // add each stage here when its spec is Done, in STAGE_ORDER:
-// createSnapStage, createReframeStage, createCaptionsStage, createRenderStage
+// createReframeStage, createCaptionsStage, createRenderStage
 function buildStages(deps: PipelineDeps): Stage[] {
   return [
     createIngestStage({ bins: deps.bins }),
     createTranscribeStage({ transcriber: deps.transcriber }),
     createSegmentStage(),
     createHighlightsStage({ ai: deps.ai }),
+    createSnapStage(),
   ];
 }
 
