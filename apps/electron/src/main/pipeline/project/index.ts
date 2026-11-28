@@ -3,7 +3,7 @@
 
 export { createProject, createProjectId, readProject } from "./create";
 export type { CreateProjectInput } from "./create";
-export { errorCode, readJsonFile, removeTmpFiles, replaceFile, writeJsonAtomic } from "./files";
+export { errorCode, readJsonFile, removeTmpFiles, replaceFile, writeJsonAtomic, writeTextAtomic } from "./files";
 export { emptyManifest, missingOutputs, readManifest, recordStage, writeManifest } from "./manifest";
 export { projectPaths } from "./paths";
 export type { ProjectPaths } from "./paths";

@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { LANGUAGES } from "@shared/languages";
 import type { LanguageCode } from "@shared/languages";
 import { ProjectSchema, TranscriptSchema } from "@shared/schemas";
@@ -259,10 +260,16 @@ describe("transcribe stage", () => {
   it("stops the other chunks and fails with the first error, e.g. a rejected key", async () => {
     const paths = await ingestedProject("en", 1900, [590, 1185, 1780]);
     const aborted: string[] = [];
+    const started = new Set<string>();
     const fake = fakeTranscriber({
       maxParallel: 3,
       respond: async (call) => {
-        if (call.label === "02") throw new TranscribeError("auth", "API key rejected");
+        started.add(call.label);
+        if (call.label === "02") {
+          // fail only once 01 and 03 are running; under load they may not have started yet
+          for (let tries = 0; tries < 400 && !(started.has("01") && started.has("03")); tries += 1) await sleep(5);
+          throw new TranscribeError("auth", "API key rejected");
+        }
         await hangUntilAborted(call.signal).catch((error: unknown) => {
           aborted.push(call.label);
           throw error;

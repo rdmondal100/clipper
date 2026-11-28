@@ -4,6 +4,7 @@ import { stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { LANGUAGES } from "@shared/languages";
 import type { LanguageCode } from "@shared/languages";
+import { PresetsFileSchema } from "@shared/schemas";
 import type { Project, StageName } from "@shared/schemas";
 import { createScrubbingLogger, createStructuredAI, createTranscriber, scrubSecrets } from "../../src/main/ai";
 import type { LlmProviderConfig, TranscriptionProviderConfig } from "../../src/main/ai";
@@ -11,7 +12,7 @@ import type { Bins } from "../../src/main/media";
 import { whisperModelPath } from "../../src/main/media/whisper";
 import { createPipeline } from "../../src/main/pipeline";
 import type { Pipeline, PipelineDeps } from "../../src/main/pipeline";
-import { createProject, projectPaths, readManifest, readProject } from "../../src/main/pipeline/project";
+import { createProject, projectPaths, readJsonFile, readManifest, readProject } from "../../src/main/pipeline/project";
 import type { ProjectPaths } from "../../src/main/pipeline/project";
 import { stageIndex } from "../../src/main/pipeline/stage";
 import { resolveBinDir } from "../bins/binDir";
@@ -181,11 +182,13 @@ async function runClip(args: ClipArgs, deps: CliDeps): Promise<number> {
   const secrets = () => SECRET_ENV.map((name) => deps.env[name]);
   const log = createScrubbingLogger(reporter.log, secrets);
   const transcription = transcriptionConfig(args, resolved.language);
+  // a missing file leaves the list empty; captions then says which file to check
+  const presetsFile = await readJsonFile(join(deps.appDir, "resources", "presets.json"), PresetsFileSchema, log);
   const pipeline = (deps.createPipeline ?? createPipeline)({
     bins,
     fontsDir: join(deps.appDir, "resources", "fonts"),
     modelsDir,
-    presets: [], // SPEC-100: load and parse resources/presets.json
+    presets: presetsFile?.presets ?? [],
     ai: args.llm ? createStructuredAI(llmConfig(args.llm), { key: llmKey(args.llm.kind, deps.env), log }) : undefined,
     transcriber: createTranscriber(transcription, { whisperCli: bins.whisperCli, modelsDir, key: deps.env.CLIPPER_TRANSCRIBE_KEY }),
     log,

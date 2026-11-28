@@ -36,18 +36,22 @@ async function renameWithRetry(fs: AtomicFs, from: string, to: string) {
 }
 
 // SPEC-010 R6: readers see the old file or the new one, never half of one
-async function writeJsonAtomic(path: string, data: object, deps: { fs?: AtomicFs } = {}) {
+async function writeTextAtomic(path: string, text: string, deps: { fs?: AtomicFs } = {}) {
   const fs = deps.fs ?? nodeAtomicFs;
   const tmp = `${path}.tmp`;
   await fs.mkdir(dirname(path), { recursive: true });
   try {
     // flush so a power cut can't leave the renamed file empty
-    await fs.writeFile(tmp, `${JSON.stringify(data, null, 2)}\n`, { encoding: "utf8", flush: true });
+    await fs.writeFile(tmp, text, { encoding: "utf8", flush: true });
     await renameWithRetry(fs, tmp, path);
   } catch (error) {
     await fs.rm(tmp, { force: true }).catch(() => {});
     throw error;
   }
+}
+
+async function writeJsonAtomic(path: string, data: object, deps: { fs?: AtomicFs } = {}) {
+  await writeTextAtomic(path, `${JSON.stringify(data, null, 2)}\n`, deps);
 }
 
 // moves a finished .tmp output into place (ffmpeg writes media files to <file>.tmp, SPEC-030)
@@ -89,5 +93,5 @@ async function removeTmpFiles(dir: string) {
   return leftovers.length;
 }
 
-export { errorCode, nodeAtomicFs, readJsonFile, removeTmpFiles, replaceFile, writeJsonAtomic };
+export { errorCode, nodeAtomicFs, readJsonFile, removeTmpFiles, replaceFile, writeJsonAtomic, writeTextAtomic };
 export type { AtomicFs };
