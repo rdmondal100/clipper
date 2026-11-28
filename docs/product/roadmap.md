@@ -38,6 +38,12 @@ From the terminal: a video in, captioned 9:16 clips out. Center crop, simple cap
 **Exit check:** the bn, en and hi fixtures each produce at least 3 clips you would post, with
 correct-looking captions.
 
+> **Order change (2026-11-28, owner's decision):** M3 (desktop app) is built next, before the M1
+> exit check, M1.5 and M2. The M1 pipeline is complete, but there are no fixture videos or LLM on
+> the build PC yet; the owner wants to test the pipeline through the app (pick a video, enter API
+> keys) instead of the CLI. The M1 exit check, M1.5 and M2 follow in their original order after
+> M3. M3's settings use provisional default models until SPEC-180 decides them.
+
 ## M1.5 — Language quality gate (go / no-go)
 
 | Spec | Part |
