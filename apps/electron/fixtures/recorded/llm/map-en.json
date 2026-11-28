@@ -1,0 +1,120 @@
+{
+  "source": "hand-written in the shape a local model returns; replace with a live capture (see SPEC-060 implementation notes)",
+  "language": "en",
+  "minSec": 20,
+  "maxSec": 60,
+  "segments": [
+    {
+      "id": 0,
+      "start": 0,
+      "end": 5.8,
+      "text": "Today I want to tell you a true story.",
+      "firstWord": 0,
+      "lastWord": 9
+    },
+    {
+      "id": 1,
+      "start": 6,
+      "end": 11.8,
+      "text": "Last year my business almost shut down.",
+      "firstWord": 10,
+      "lastWord": 19
+    },
+    {
+      "id": 2,
+      "start": 12,
+      "end": 17.8,
+      "text": "I had no cash and I could not pay my staff.",
+      "firstWord": 20,
+      "lastWord": 29
+    },
+    {
+      "id": 3,
+      "start": 18,
+      "end": 23.8,
+      "text": "Then an old customer called me out of nowhere.",
+      "firstWord": 30,
+      "lastWord": 39
+    },
+    {
+      "id": 4,
+      "start": 24,
+      "end": 29.8,
+      "text": "He said, I never forgot the quality of your work.",
+      "firstWord": 40,
+      "lastWord": 49
+    },
+    {
+      "id": 5,
+      "start": 30,
+      "end": 35.8,
+      "text": "That one order turned everything around.",
+      "firstWord": 50,
+      "lastWord": 59
+    },
+    {
+      "id": 6,
+      "start": 36,
+      "end": 41.8,
+      "text": "So I always say, relationships are worth more than money.",
+      "firstWord": 60,
+      "lastWord": 69
+    },
+    {
+      "id": 7,
+      "start": 42,
+      "end": 47.8,
+      "text": "If you do good work, people remember it.",
+      "firstWord": 70,
+      "lastWord": 79
+    },
+    {
+      "id": 8,
+      "start": 48,
+      "end": 53.8,
+      "text": "Today twelve people work in my shop.",
+      "firstWord": 80,
+      "lastWord": 89
+    },
+    {
+      "id": 9,
+      "start": 54,
+      "end": 59.8,
+      "text": "And that customer still orders from us every month.",
+      "firstWord": 90,
+      "lastWord": 99
+    }
+  ],
+  "response": {
+    "candidates": [
+      {
+        "startSegmentId": 1,
+        "endSegmentId": 5,
+        "title": "One phone call saved my business",
+        "hook": "Last year my business almost shut down.",
+        "reason": "A near-failure story with a surprising turn and a clear lesson.",
+        "scores": {
+          "hook": 8,
+          "standalone": 8,
+          "payoff": 7,
+          "emotion": 8,
+          "clarity": 8
+        }
+      },
+      {
+        "startSegmentId": 5,
+        "endSegmentId": 9,
+        "title": "Relationships beat money",
+        "hook": "So I always say, relationships are worth more than money.",
+        "reason": "States the lesson directly and backs it with a concrete result.",
+        "scores": {
+          "hook": 7,
+          "standalone": 7,
+          "payoff": 8,
+          "emotion": 6,
+          "clarity": 9
+        }
+      }
+    ]
+  }
+}

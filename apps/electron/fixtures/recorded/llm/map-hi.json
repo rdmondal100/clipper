@@ -1,0 +1,120 @@
+{
+  "source": "hand-written in the shape a local model returns; replace with a live capture (see SPEC-060 implementation notes)",
+  "language": "hi",
+  "minSec": 20,
+  "maxSec": 60,
+  "segments": [
+    {
+      "id": 0,
+      "start": 0,
+      "end": 5.8,
+      "text": "आज मैं आपको एक सच्ची घटना सुनाऊँगा।",
+      "firstWord": 0,
+      "lastWord": 9
+    },
+    {
+      "id": 1,
+      "start": 6,
+      "end": 11.8,
+      "text": "पिछले साल मेरा बिज़नेस लगभग बंद हो गया था।",
+      "firstWord": 10,
+      "lastWord": 19
+    },
+    {
+      "id": 2,
+      "start": 12,
+      "end": 17.8,
+      "text": "हाथ में पैसे नहीं थे, स्टाफ़ की सैलरी नहीं दे पा रहा था।",
+      "firstWord": 20,
+      "lastWord": 29
+    },
+    {
+      "id": 3,
+      "start": 18,
+      "end": 23.8,
+      "text": "तभी एक पुराने ग्राहक का फ़ोन आया।",
+      "firstWord": 30,
+      "lastWord": 39
+    },
+    {
+      "id": 4,
+      "start": 24,
+      "end": 29.8,
+      "text": "उन्होंने कहा, आपके काम की क्वालिटी मैं कभी नहीं भूला।",
+      "firstWord": 40,
+      "lastWord": 49
+    },
+    {
+      "id": 5,
+      "start": 30,
+      "end": 35.8,
+      "text": "उसी एक ऑर्डर से सब कुछ फिर से संभल गया।",
+      "firstWord": 50,
+      "lastWord": 59
+    },
+    {
+      "id": 6,
+      "start": 36,
+      "end": 41.8,
+      "text": "इसलिए मैं कहता हूँ, रिश्ते पैसे से ज़्यादा कीमती हैं।",
+      "firstWord": 60,
+      "lastWord": 69
+    },
+    {
+      "id": 7,
+      "start": 42,
+      "end": 47.8,
+      "text": "अच्छा काम करो तो लोग याद रखते हैं।",
+      "firstWord": 70,
+      "lastWord": 79
+    },
+    {
+      "id": 8,
+      "start": 48,
+      "end": 53.8,
+      "text": "आज मेरी दुकान में बारह लोग काम करते हैं।",
+      "firstWord": 80,
+      "lastWord": 89
+    },
+    {
+      "id": 9,
+      "start": 54,
+      "end": 59.8,
+      "text": "और वो ग्राहक आज भी हर महीने ऑर्डर देते हैं।",
+      "firstWord": 90,
+      "lastWord": 99
+    }
+  ],
+  "response": {
+    "candidates": [
+      {
+        "startSegmentId": 1,
+        "endSegmentId": 5,
+        "title": "एक फ़ोन कॉल ने बचाया बिज़नेस",
+        "hook": "पिछले साल मेरा बिज़नेस लगभग बंद हो गया था।",
+        "reason": "A near-failure story with a surprising turn and a clear lesson.",
+        "scores": {
+          "hook": 8,
+          "standalone": 8,
+          "payoff": 7,
+          "emotion": 8,
+          "clarity": 8
+        }
+      },
+      {
+        "startSegmentId": 5,
+        "endSegmentId": 9,
+        "title": "रिश्ते पैसे से ज़्यादा कीमती",
+        "hook": "इसलिए मैं कहता हूँ, रिश्ते पैसे से ज़्यादा कीमती हैं।",
+        "reason": "States the lesson directly and backs it with a concrete result.",
+        "scores": {
+          "hook": 7,
+          "standalone": 7,
+          "payoff": 8,
+          "emotion": 6,
+          "clarity": 9
+        }
+      }
+    ]
+  }
+}

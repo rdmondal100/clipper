@@ -1,0 +1,120 @@
+{
+  "source": "hand-written in the shape a local model returns; replace with a live capture (see SPEC-060 implementation notes)",
+  "language": "bn",
+  "minSec": 20,
+  "maxSec": 60,
+  "segments": [
+    {
+      "id": 0,
+      "start": 0,
+      "end": 5.8,
+      "text": "আজ আমি আপনাদের একটা সত্যি ঘটনা বলব।",
+      "firstWord": 0,
+      "lastWord": 9
+    },
+    {
+      "id": 1,
+      "start": 6,
+      "end": 11.8,
+      "text": "গত বছর আমার ব্যবসা প্রায় বন্ধ হয়ে গিয়েছিল।",
+      "firstWord": 10,
+      "lastWord": 19
+    },
+    {
+      "id": 2,
+      "start": 12,
+      "end": 17.8,
+      "text": "হাতে টাকা ছিল না, কর্মচারীদের বেতন দিতে পারছিলাম না।",
+      "firstWord": 20,
+      "lastWord": 29
+    },
+    {
+      "id": 3,
+      "start": 18,
+      "end": 23.8,
+      "text": "তখন একজন পুরনো গ্রাহক আমাকে ফোন করলেন।",
+      "firstWord": 30,
+      "lastWord": 39
+    },
+    {
+      "id": 4,
+      "start": 24,
+      "end": 29.8,
+      "text": "তিনি বললেন, আপনার কাজের মান আমি কখনো ভুলিনি।",
+      "firstWord": 40,
+      "lastWord": 49
+    },
+    {
+      "id": 5,
+      "start": 30,
+      "end": 35.8,
+      "text": "সেই একটা অর্ডারেই আবার সব ঘুরে দাঁড়াল।",
+      "firstWord": 50,
+      "lastWord": 59
+    },
+    {
+      "id": 6,
+      "start": 36,
+      "end": 41.8,
+      "text": "তাই আমি বলি, সম্পর্ক টাকার চেয়েও দামি।",
+      "firstWord": 60,
+      "lastWord": 69
+    },
+    {
+      "id": 7,
+      "start": 42,
+      "end": 47.8,
+      "text": "ভালো কাজ করলে মানুষ মনে রাখে।",
+      "firstWord": 70,
+      "lastWord": 79
+    },
+    {
+      "id": 8,
+      "start": 48,
+      "end": 53.8,
+      "text": "আজ আমার দোকানে বারোজন কাজ করেন।",
+      "firstWord": 80,
+      "lastWord": 89
+    },
+    {
+      "id": 9,
+      "start": 54,
+      "end": 59.8,
+      "text": "আর সেই গ্রাহক এখনো প্রতি মাসে অর্ডার দেন।",
+      "firstWord": 90,
+      "lastWord": 99
+    }
+  ],
+  "response": {
+    "candidates": [
+      {
+        "startSegmentId": 1,
+        "endSegmentId": 5,
+        "title": "ব্যবসা বাঁচাল একটা ফোন কল",
+        "hook": "গত বছর আমার ব্যবসা প্রায় বন্ধ হয়ে গিয়েছিল।",
+        "reason": "A near-failure story with a surprising turn and a clear lesson.",
+        "scores": {
+          "hook": 8,
+          "standalone": 8,
+          "payoff": 7,
+          "emotion": 8,
+          "clarity": 8
+        }
+      },
+      {
+        "startSegmentId": 5,
+        "endSegmentId": 9,
+        "title": "সম্পর্ক টাকার চেয়েও দামি",
+        "hook": "তাই আমি বলি, সম্পর্ক টাকার চেয়েও দামি।",
+        "reason": "States the lesson directly and backs it with a concrete result.",
+        "scores": {
+          "hook": 7,
+          "standalone": 7,
+          "payoff": 8,
+          "emotion": 6,
+          "clarity": 9
+        }
+      }
+    ]
+  }
+}

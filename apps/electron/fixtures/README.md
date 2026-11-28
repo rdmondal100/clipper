@@ -18,7 +18,8 @@ fixtures/
     transcribe/             SPEC-040 tests: whisper-cli-1.9.5-en.json is real whisper-cli -ojf
                             output (base model, TTS sample); openai-verbose-*.json follow OpenAI's
                             documented verbose_json shape (hand-written, not captured live yet)
-    llm/                    recorded LLM responses per language (SPEC-060 tests, --replay-llm)
+    llm/                    SPEC-060 tests: map-{bn,en,hi}.json hold segments + one map answer;
+                            hand-written in the model's answer shape, not captured live yet (--replay-llm later)
     faces/                  recorded face detections (SPEC-080 tests)
 ```
 
