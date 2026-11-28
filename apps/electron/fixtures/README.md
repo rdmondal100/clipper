@@ -28,13 +28,23 @@ Evaluation videos must be at least 60 s long (ingest's minimum).
 
 ## Sources and licences
 
-Use your own recordings or videos you have clear permission to use. Record each one here:
+Only openly licensed material, or recordings you have clear permission to use. Record each one here:
 
 | File | Language | Source | Licence / permission | Notes |
 |---|---|---|---|---|
-| | | | | |
+| `{bn,en,hi}/*.mp4` + `*.reference.txt` | bn, en, hi | Google FLEURS test split (`google/fleurs` on Hugging Face), Conneau et al. 2022 | CC-BY-4.0 | Built by `npm run build:fixtures` (SPEC-180). Exact sentences, times and seed are in `fleurs-manifest.json`. Read speech, not spontaneous. |
+| `faces-src/sunita.jpg`, `faces-src/kalpana.jpg` | — | NASA official portraits of Sunita Williams and Kalpana Chawla (Wikimedia Commons) | Public domain (US Government work) | SPEC-080 test videos are built from these during the tests |
 
-## Sharing the videos
+What the FLEURS-built fixtures don't cover (see SPEC-180 notes):
+- **Podcast:** the second voice is the same reader pitch-shifted, because FLEURS has no speaker IDs.
+- **Code-mixed:** whole sentences alternate between languages, not mixing inside a sentence like
+  real Banglish or Hinglish.
+- **Noisy:** synthetic pink noise through a phone-band filter.
+- **Lecture with music:** a generated music intro.
 
-Keep the originals in a shared drive (or Git LFS if you prefer) and note the link here, so a fresh
-clone can get them: `<link>`.
+## Getting the videos on a fresh clone
+
+The videos are git-ignored. Rebuild exactly the same ones (same seed):
+download `<code>.test.tsv` and `audio/<code>.test.tar.gz` for `bn_in`, `hi_in` and `en_us` from
+`https://huggingface.co/datasets/google/fleurs/tree/main/data` into one folder, then run
+`npm run build:fixtures -- --from <folder>` (about 1.2 GB download).

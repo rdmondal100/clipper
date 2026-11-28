@@ -44,6 +44,15 @@ correct-looking captions.
 > keys) instead of the CLI. The M1 exit check, M1.5 and M2 follow in their original order after
 > M3. M3's settings use provisional default models until SPEC-180 decides them.
 
+> **Ownership change (2026-11-29, owner's decision):** the owner handed the whole project to the AI
+> agent: it writes and approves specs (Draft → Ready), makes the decisions (ADRs), sources the
+> fixtures and runs the exit checks. Where a check truly needs people (native-speaker ratings,
+> creators in M6), the agent uses the best substitute it can run (e.g. an LLM judge plus its own
+> review) and labels the result as a substitute in the spec. Real human checks can replace
+> them later without code changes. Fixtures come from openly licensed speech (Google FLEURS,
+> CC-BY-4.0) and generated media, recorded in `fixtures/README.md`. The build PC is CPU-only
+> (i5-13600K, 32 GB RAM, no dedicated GPU), so local models are sized for that.
+
 ## M1.5 — Language quality gate (go / no-go)
 
 | Spec | Part |

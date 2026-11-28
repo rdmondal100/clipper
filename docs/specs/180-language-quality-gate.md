@@ -124,15 +124,24 @@ The scripts drive the same pipeline as `npm run clip` (SPEC-160), so what is mea
 
 ## Implementation notes
 
-- **Only the tooling is done (2026-11-29).** The build PC has no fixture videos, reference transcripts,
-  LLM or raters yet. Next steps for the owner:
-  1. Put the 15 videos and their references in `fixtures/<lang>/` and fill in the licence table in
-     `fixtures/README.md`.
-  2. Change the model names in `fixtures/eval/matrix.json` to the ones you have.
-  3. Run `npm run eval:transcripts`, then `npm run eval:clips`.
-  4. Give each rater their `fixtures/eval/runs/ratings/<lang>/` folder, then run
-     `npm run eval:clips -- --score`.
-  5. Paste `fixtures/eval/results/*.md` into the Results tables above and write ADR-0007.
+- **Fixtures (2026-11-29, owner handed the project to the agent, see roadmap).** The 18 videos
+  (6 per language, incl. `short`) are built from Google FLEURS (CC-BY-4.0) by
+  `npm run build:fixtures` (`scripts/build-fixtures.ts`, plan and render in `scripts/fixtures/`,
+  tested). Sentences are laid out sample-exact, so each `*.reference.txt` holds exactly the
+  sentences in its `# range` and needs no hand correction. Sources and seed:
+  `fixtures/fleurs-manifest.json`.
+  - FLEURS has no speaker IDs, and all 920 bn test recordings are male. The podcast's second voice is
+    the same pool pitch-shifted by about 3 semitones (timing kept). It tests turn-taking, not real
+    voice variety.
+  - Code-mixed alternates whole sentences (every 3rd from en; en mixes in hi). It's weaker than
+    real mixing inside a sentence; record that next to the code-mixed results.
+  - FLEURS transcripts have quirks (e.g. `1(এক)`, a digit plus its spelled-out form). They add a
+    small CER to every transcriber equally, so comparisons still hold, but absolute numbers read a
+    little high.
+  - FLEURS WAVs are 32-bit float. `scripts/fixtures/wav.ts` converts them. On Windows, the build
+    calls the system `tar.exe` (Git's GNU tar reads `C:` as a remote host).
+- Human ratings: still open. With no native-speaker raters, the agent will run the sheet with an LLM
+  judge plus its own review, labelled as a substitute (roadmap ownership note).
 - Code: `scripts/eval/score`, `matrix`, `ratings` and `report` are pure and unit-tested. `drive`,
   `runTranscripts` and `runClips` are tested with fake stages. The entry files are
   `scripts/eval-transcripts.ts` and `scripts/eval-clips.ts`. No new dependency.
