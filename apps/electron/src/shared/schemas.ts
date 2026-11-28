@@ -246,6 +246,18 @@ const ClipsSchema = z.object({
   clips: z.array(ClipSchema),
 });
 
+// SPEC-100: exports/<clipId>.meta.json, the human text that the ASCII file names leave out (R6)
+const ExportMetaSchema = z.object({
+  schemaVersion: z.literal(1),
+  clipId: z.string(),
+  language: LanguageCodeSchema,
+  title: z.string(),
+  hook: z.string(),
+  start: z.number().nonnegative(), // on the source timeline
+  end: z.number().nonnegative(),
+  files: z.array(z.object({ presetId: PresetIdSchema, video: z.string(), thumbnail: z.string() })),
+});
+
 // SPEC-100: resources/presets.json
 const PresetSchema = z.object({
   id: PresetIdSchema,
@@ -312,6 +324,7 @@ type LlmCandidate = z.infer<typeof LlmCandidateSchema>;
 type Candidate = z.infer<typeof CandidateSchema>;
 type Candidates = z.infer<typeof CandidatesSchema>;
 type Clip = z.infer<typeof ClipSchema>;
+type ExportMeta = z.infer<typeof ExportMetaSchema>;
 type Preset = z.infer<typeof PresetSchema>;
 type PresetId = z.infer<typeof PresetIdSchema>;
 type LlmProviderConfig = z.infer<typeof LlmProviderConfigSchema>;
@@ -323,6 +336,7 @@ export {
   CandidatesSchema,
   ClipSchema,
   ClipsSchema,
+  ExportMetaSchema,
   FfprobeOutputSchema,
   KeyFileSchema,
   LanguageCodeSchema,
@@ -353,6 +367,7 @@ export type {
   Candidate,
   Candidates,
   Clip,
+  ExportMeta,
   FfprobeOutput,
   KeyFile,
   LlmCandidate,
