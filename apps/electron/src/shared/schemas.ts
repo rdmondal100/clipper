@@ -296,10 +296,46 @@ const LlmProviderConfigSchema = z.discriminatedUnion("kind", [
   z.object({ id: z.string().min(1), kind: z.enum(["anthropic", "openai", "google"]), model: z.string().min(1), contextTokens: z.number().int().positive() }),
 ]);
 
+const CloudTranscriptionConfigSchema = z.object({
+  id: z.string().min(1),
+  kind: z.literal("openai-compatible-transcription"),
+  label: z.string().min(1),
+  baseUrl: z.url(),
+  model: z.string().min(1),
+});
+
 const TranscriptionProviderConfigSchema = z.discriminatedUnion("kind", [
   z.object({ id: z.string().min(1), kind: z.literal("whisper-local"), model: z.enum(WHISPER_MODELS) }),
-  z.object({ id: z.string().min(1), kind: z.literal("openai-compatible-transcription"), label: z.string().min(1), baseUrl: z.url(), model: z.string().min(1) }),
+  CloudTranscriptionConfigSchema,
 ]);
+
+// SPEC-155: how one language is transcribed: a local whisper model or a saved cloud provider
+const TranscriptionChoiceSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("local"), model: z.enum(WHISPER_MODELS) }),
+  z.object({ kind: z.literal("cloud"), providerId: z.string().min(1) }),
+]);
+
+// SPEC-155: the app settings, one row settings.key = "app". Keys are never part of them (SPEC-110 R5)
+const OutputDefaultsSchema = z
+  .object({
+    presets: z.array(PresetIdSchema).min(1),
+    clipCount: z.number().int().min(1).max(30),
+    minSec: z.number().positive(),
+    maxSec: z.number().positive(),
+  })
+  .refine((defaults) => defaults.minSec < defaults.maxSec, { message: "The shortest clip length must be less than the longest", path: ["minSec"] });
+
+const AppSettingsSchema = z.object({
+  schemaVersion: z.literal(1),
+  projectsRoot: z.string().min(1).optional(),
+  llm: z.object({ providers: z.array(LlmProviderConfigSchema), activeId: z.string().min(1).optional() }),
+  transcription: z.object({
+    providers: z.array(CloudTranscriptionConfigSchema),
+    byLanguage: z.partialRecord(LanguageCodeSchema, TranscriptionChoiceSchema),
+  }),
+  defaults: OutputDefaultsSchema,
+  lastLanguage: LanguageCodeSchema.optional(),
+});
 
 // SPEC-110 R5: what keys.bin holds once decrypted
 const KeyFileSchema = z.object({
@@ -346,9 +382,17 @@ type Preset = z.infer<typeof PresetSchema>;
 type PresetId = z.infer<typeof PresetIdSchema>;
 type LlmProviderConfig = z.infer<typeof LlmProviderConfigSchema>;
 type TranscriptionProviderConfig = z.infer<typeof TranscriptionProviderConfigSchema>;
+type CloudTranscriptionConfig = z.infer<typeof CloudTranscriptionConfigSchema>;
+type TranscriptionChoice = z.infer<typeof TranscriptionChoiceSchema>;
+type OutputDefaults = z.infer<typeof OutputDefaultsSchema>;
+type AppSettings = z.infer<typeof AppSettingsSchema>;
 type KeyFile = z.infer<typeof KeyFileSchema>;
 
 export {
+  AppSettingsSchema,
+  CloudTranscriptionConfigSchema,
+  OutputDefaultsSchema,
+  TranscriptionChoiceSchema,
   CandidateSchema,
   CandidatesSchema,
   ClipSchema,
@@ -383,6 +427,10 @@ export {
   WordSchema,
 };
 export type {
+  AppSettings,
+  CloudTranscriptionConfig,
+  OutputDefaults,
+  TranscriptionChoice,
   Candidate,
   Candidates,
   Clip,

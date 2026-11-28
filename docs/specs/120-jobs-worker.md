@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Ready |
+| **Status** | Done, except the manual kill-and-reopen check (run with SPEC-140's end-to-end check) |
 | **Milestone** | M3 |
 | **Depends on** | SPEC-010, SPEC-020, SPEC-110, SPEC-160 (same pipeline wiring), ADR-0005, ADR-0008 |
 | **Code** | `src/main/db/` (`database.ts`, `migrations.ts`), `src/main/projects/` (`repo.ts`, `service.ts`), `src/main/jobs/` (`repo.ts`, `queue.ts`, `preflight.ts`, `protocol.ts`, `runJob.ts`, `worker.ts`, `spawn.ts`) |
@@ -111,7 +111,8 @@ Worker → main:
 - R10. **Crash and quit recovery:** on startup, jobs still `running` become `queued` again and
   the queue starts. The runner skips stages whose outputs are recorded (SPEC-020), so the job
   resumes from the last finished stage. `pause()` (used when the user quits mid-job, SPEC-140)
-  stops the worker like cancel does but puts the job back to `queued`, not `cancelled`.
+  stops the worker like cancel does but puts the job back to `queued`, not `cancelled`, and stops
+  the queue so nothing new starts while the app quits.
 - R11. If the worker exits without sending a result (crash, out of memory), the job becomes
   `failed` with "The background worker stopped unexpectedly." Retrying is a new `enqueue`, which
   resumes from the manifest. No automatic restart: a crash that repeats would loop.
@@ -152,21 +153,21 @@ language). Nothing else in the queue depends on the language.
 
 ## Acceptance criteria
 
-- [ ] Migrations run once on a new database and are skipped on an up-to-date one; a newer
+- [x] Migrations run once on a new database and are skipped on an up-to-date one; a newer
       database is refused (`database.test.ts`).
-- [ ] Creating a project writes the folder and the row; a failed insert removes the folder
+- [x] Creating a project writes the folder and the row; a failed insert removes the folder
       (`projects/service.test.ts`).
-- [ ] Deleting a project trashes the folder and removes the row with its jobs; refused while a job
+- [x] Deleting a project trashes the folder and removes the row with its jobs; refused while a job
       runs.
-- [ ] One job at a time; enqueueing twice for a project returns the same job (`queue.test.ts`).
-- [ ] Progress, warnings and status changes are stored and pushed; the result sets the final
+- [x] One job at a time; enqueueing twice for a project returns the same job (`queue.test.ts`).
+- [x] Progress, warnings and status changes are stored and pushed; the result sets the final
       status, error stage and message.
-- [ ] Cancel of a queued job is immediate; cancel of a running job sends `cancel` and kills the
+- [x] Cancel of a queued job is immediate; cancel of a running job sends `cancel` and kills the
       worker after 5 s without an answer.
-- [ ] After a simulated crash (a `running` row at startup) the job is queued and started again.
-- [ ] A worker that exits without a result fails the job with the crash message.
-- [ ] Preflight reports each missing piece, per language (`preflight.test.ts`, bn/en/hi).
-- [ ] `runJob` runs the real pipeline with fake stages' dependencies and posts progress, warnings
+- [x] After a simulated crash (a `running` row at startup) the job is queued and started again.
+- [x] A worker that exits without a result fails the job with the crash message.
+- [x] Preflight reports each missing piece, per language (`preflight.test.ts`, bn/en/hi).
+- [x] `runJob` runs the real pipeline with fake stages' dependencies and posts progress, warnings
       and one result; cancel gives a cancelled result (`runJob.test.ts`).
 - [ ] Manual: kill the app (Task Manager) during transcribe, reopen: the job continues and the
       log says the earlier stages were skipped.
@@ -178,3 +179,32 @@ Vitest in Node, no Electron: `node:sqlite` with `:memory:` databases; a fake wor
 stages through an injected `createPipeline`. `spawn.ts`, `worker.ts` and the Electron glue
 (`powerSaveBlocker`, `Notification`, `shell.trashItem`) are thin and checked by the manual test
 and SPEC-140's end-to-end check.
+
+## Implementation notes
+
+- Code:  (open, pragmas, migrations, ), ,
+   + , ,  (the state
+  machine), ,  (preflight + start message),  (the
+  worker's logic),  (Zod),  +  (glue),
+   (: power save blocker and notifications).   (defaults, active LLM, transcription per language) is shared with SPEC-155.
+- No new dependency:  (ADR-0008). Nothing in ,  or the queue
+  imports Electron, so it all runs under Vitest with  databases.
+- The  table has  next to  (the stage a failure happened in), so a
+  failed job shows the stage without parsing the message.
+- Queue details:  re-reads the job after building the start message, so a cancel that
+  lands while preflight runs wins. A worker that answers  after a cancel or pause keeps
+   (the work is finished). The same warning text is stored once per job.
+-  also sets a  flag: without it, the requeued job started again at once (a
+  test caught this).
+- The worker waits 200 ms after posting the result before , so the message isn't lost;
+  main also kills it once the result arrives.  buffers messages until the process has
+  spawned.
+-  forwards only  lines as warnings: the runner logs a failure as  and the
+  result carries it, so forwarding errors would show it twice. Info/debug stay in the job log.
+- Messages in failed results and warnings are scrubbed of both keys (LLM and transcription) before
+  they leave the worker.
+- Preflight joins all problems into one failure message when a job is started anyway (the UI
+  shows them as a list before that, via ).
+-  is about 2 MB (the AI SDKs are bundled into it); start-up per job is well under a
+  second on the build PC.
+

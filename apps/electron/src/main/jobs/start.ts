@@ -1,0 +1,54 @@
+import type { AppSettings, Preset } from "@shared/schemas";
+import type { Job } from "@shared/types";
+import type { Bins } from "../media";
+import type { ProjectRow } from "../projects/repo";
+import { activeLlm, transcriptionConfig } from "../settings/resolve";
+import { preflight } from "./preflight";
+import type { StartBuild } from "./queue";
+
+type StartDeps = {
+  settings: () => AppSettings;
+  keys: { get: (providerId: string) => Promise<string | undefined> };
+  bins: Bins;
+  fontsDir: string;
+  modelsDir: string;
+  presets: () => Promise<Preset[]>;
+  exists: (path: string) => boolean;
+};
+
+// SPEC-120 R6: everything the worker needs for this job; preflight problems fail it before it starts
+async function buildStartMessage(job: Job, project: ProjectRow, deps: StartDeps): Promise<StartBuild> {
+  const settings = deps.settings();
+  const problems = await preflight(project.language, {
+    settings,
+    bins: deps.bins,
+    modelsDir: deps.modelsDir,
+    exists: deps.exists,
+    hasKey: async (id) => (await deps.keys.get(id)) !== undefined,
+  });
+  if (problems.length > 0) return { ok: false, message: problems.join(" ") };
+
+  const transcription = transcriptionConfig(settings, project.language);
+  if (!transcription) return { ok: false, message: "No transcription is set up for this language." }; // preflight already said so
+  const llm = activeLlm(settings);
+  const transcriptionKey = transcription.kind === "whisper-local" ? undefined : await deps.keys.get(transcription.id);
+  const llmKey = llm ? await deps.keys.get(llm.id) : undefined;
+
+  return {
+    ok: true,
+    message: {
+      type: "start",
+      jobId: job.id,
+      projectDir: project.dir,
+      bins: deps.bins,
+      fontsDir: deps.fontsDir,
+      modelsDir: deps.modelsDir,
+      presets: await deps.presets(),
+      ...(llm ? { llm: { config: llm, ...(llmKey ? { key: llmKey } : {}) } } : {}),
+      transcription: { config: transcription, ...(transcriptionKey ? { key: transcriptionKey } : {}) },
+    },
+  };
+}
+
+export { buildStartMessage };
+export type { StartDeps };
