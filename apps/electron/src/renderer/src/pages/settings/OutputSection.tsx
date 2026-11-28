@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "../../lib/api";
 import { strings } from "../../lib/strings";
 import { useSettingsStore } from "../../store/settingsStore";
@@ -19,6 +20,7 @@ function OutputSection({ view }: { view: SettingsView }) {
   const [clipCount, setClipCount] = useState(String(defaults.clipCount));
   const [minSec, setMinSec] = useState(String(defaults.minSec));
   const [maxSec, setMaxSec] = useState(String(defaults.maxSec));
+  const [captionStyle, setCaptionStyle] = useState(defaults.captionStyle ?? view.defaultCaptionStyle); // SPEC-090 R9
   // undefined: keep, null: back to the default folder
   const [root, setRoot] = useState<string | null | undefined>();
   const save = useSave();
@@ -28,8 +30,9 @@ function OutputSection({ view }: { view: SettingsView }) {
     setClipCount(String(defaults.clipCount));
     setMinSec(String(defaults.minSec));
     setMaxSec(String(defaults.maxSec));
+    setCaptionStyle(defaults.captionStyle ?? view.defaultCaptionStyle);
     setRoot(undefined);
-  }, [defaults]);
+  }, [defaults, view.defaultCaptionStyle]);
 
   const shownRoot = root === undefined ? view.projectsRoot : root === null ? strings.settings.resetFolder : root;
 
@@ -41,7 +44,7 @@ function OutputSection({ view }: { view: SettingsView }) {
   function submit() {
     void save.run(() =>
       update({
-        defaults: { presets, clipCount: Number(clipCount), minSec: Number(minSec), maxSec: Number(maxSec) },
+        defaults: { presets, clipCount: Number(clipCount), minSec: Number(minSec), maxSec: Number(maxSec), captionStyle },
         ...(root !== undefined ? { projectsRoot: root } : {}),
       }),
     );
@@ -80,6 +83,24 @@ function OutputSection({ view }: { view: SettingsView }) {
           <Input id="default-max" type="number" min={2} value={maxSec} onChange={(event) => setMaxSec(event.target.value)} className="w-24" />
         </div>
       </div>
+
+      {view.captionStyles.length > 0 ? (
+        <FormField label={strings.newProject.captionStyle} htmlFor="default-caption-style">
+          <Select value={captionStyle} onValueChange={setCaptionStyle}>
+            <SelectTrigger id="default-caption-style" className="w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {view.captionStyles.map((style) => (
+                <SelectItem key={style.id} value={style.id}>
+                  {style.label}
+                  {style.highlight ? ` · ${strings.newProject.wordHighlight}` : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormField>
+      ) : null}
 
       <FormField label={strings.settings.projectsFolder} hint={strings.settings.projectsFolderHint}>
         <div className="flex flex-wrap items-center gap-2">

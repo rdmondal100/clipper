@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "default": "bold-pop",
+  "styles": [
+    {
+      "id": "clean",
+      "label": "Clean",
+      "fontSize": 72,
+      "text": "FFFFFF",
+      "outline": "000000",
+      "outlineWidth": 6,
+      "box": null,
+      "highlight": null
+    },
+    {
+      "id": "bold-pop",
+      "label": "Bold pop",
+      "fontSize": 76,
+      "text": "FFFFFF",
+      "outline": "000000",
+      "outlineWidth": 7,
+      "box": null,
+      "highlight": "FFD60A"
+    },
+    {
+      "id": "boxed",
+      "label": "Boxed",
+      "fontSize": 68,
+      "text": "FFFFFF",
+      "outline": "000000",
+      "outlineWidth": 0,
+      "box": { "colour": "000000", "opacity": 0.65, "padding": 14 },
+      "highlight": "FFD60A"
+    }
+  ]
+}

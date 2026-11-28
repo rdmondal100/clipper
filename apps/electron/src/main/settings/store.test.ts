@@ -80,9 +80,13 @@ describe("settings view (SPEC-155, SPEC-110 R6)", () => {
       modelsDir: "C:/models",
       defaultProjectsRoot: "C:/Users/me/Documents/Clipper/Projects",
       presets: [{ id: "tiktok", label: "TikTok", width: 1080, height: 1920, maxFps: 30, minDurationSec: 3, maxDurationSec: 600, loudnessLUFS: -14, captionSafe: { top: 1, bottom: 1, side: 1 } }],
+      captionStyles: { schemaVersion: 1, default: "bold-pop", styles: [{ id: "clean", label: "Clean", fontSize: 72, text: "FFFFFF", outline: "000000", outlineWidth: 6, box: null, highlight: null }, { id: "bold-pop", label: "Bold pop", fontSize: 76, text: "FFFFFF", outline: "000000", outlineWidth: 7, box: null, highlight: "FFD60A" }] },
       listDir: async () => ["ggml-base.bin", "ggml-large-v3-turbo.bin", "notes.txt"],
     });
     expect(JSON.stringify(view)).not.toContain(key);
+    // SPEC-090 R9: the picker gets ids, labels and whether a style lights words
+    expect(view.captionStyles).toEqual([{ id: "clean", label: "Clean", highlight: false }, { id: "bold-pop", label: "Bold pop", highlight: true }]);
+    expect(view.defaultCaptionStyle).toBe("bold-pop");
     expect(view.llmProviders.map((provider) => [provider.id, provider.key, provider.privacy])).toEqual([
       ["ollama", { hasKey: false }, { local: true }],
       ["a1", { hasKey: true, last4: "1234" }, { local: false, recipient: "Anthropic" }],

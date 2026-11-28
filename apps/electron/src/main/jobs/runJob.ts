@@ -41,6 +41,7 @@ async function runJob(message: StartMessage, deps: RunJobDeps): Promise<void> {
       modelsDir: message.modelsDir,
       ...(message.faceModel ? { faceModel: message.faceModel } : {}),
       presets: message.presets,
+      ...(message.captionStyles ? { captionStyles: message.captionStyles } : {}),
       ai,
       transcriber,
       log,

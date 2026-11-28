@@ -82,10 +82,21 @@ describe("page timing", () => {
   it("shows a page until the next one when it follows closely, and holds 0.4 s otherwise", () => {
     const words: Word[] = [{ w: "One.", s: 0, e: 0.5 }, { w: "Two.", s: 0.7, e: 1 }, { w: "Three", s: 3, e: 3.5 }];
     expect(buildPages(words, "en", 3.6)).toEqual([
-      { start: 0, end: 0.7, lines: ["One."] },
-      { start: 0.7, end: 1.4, lines: ["Two."] },
-      { start: 3, end: 3.6, lines: ["Three"] },
+      { start: 0, end: 0.7, lines: ["One."], lineWords: [[{ text: "One.", start: 0 }]] },
+      { start: 0.7, end: 1.4, lines: ["Two."], lineWords: [[{ text: "Two.", start: 0.7 }]] },
+      { start: 3, end: 3.6, lines: ["Three"], lineWords: [[{ text: "Three", start: 3 }]] },
     ]);
+  });
+
+  it.each([
+    ["bn", "আমি আজ তোমাকে একটা গল্প বলব যেটা কেউ জানে না"],
+    ["hi", "मैं आज तुम्हें एक कहानी सुनाऊँगा जो कोई नहीं जानता"],
+    ["en", "Nobody tells you this about your first client ever"],
+  ] as const)("keeps every %s word's start time, line by line, matching the lines (R7)", (lang, text) => {
+    const words: Word[] = text.split(" ").map((w, index) => ({ w, s: index * 0.3, e: index * 0.3 + 0.25 }));
+    const [page] = buildPages(words, lang, 10);
+    expect(page?.lineWords?.map((line) => line.map((word) => word.text).join(" "))).toEqual(page?.lines);
+    expect(page?.lineWords?.flat().map((word) => word.start)).toEqual(words.slice(0, page?.lineWords?.flat().length).map((word) => word.s));
   });
 });
 

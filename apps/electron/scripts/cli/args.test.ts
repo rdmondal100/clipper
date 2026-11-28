@@ -70,6 +70,13 @@ describe("parseClipArgs", () => {
     });
   });
 
+  it("reads --caption-style for a new project only (SPEC-090 R9)", () => {
+    expect(ok(["talk.mp4", "--lang", "bn", "--caption-style", "boxed"]).target).toMatchObject({ settings: { captionStyle: "boxed" } });
+    expect(ok(["talk.mp4", "--lang", "bn"]).target).not.toHaveProperty("settings.captionStyle");
+    expect(error(["talk.mp4", "--lang", "bn", "--caption-style", "Bold Pop!"])).toMatch(/--caption-style takes a style id/);
+    expect(error(["--project", "x", "--caption-style", "clean"])).toMatch(/--caption-style only apply when creating a project/);
+  });
+
   it.each([["0"], ["31"], ["2.5"], ["five"]])("rejects --clips %s", (value) => {
     expect(error(["talk.mp4", "--lang", "en", "--clips", value])).toMatch(/--clips must be a whole number from 1 to 30/);
   });

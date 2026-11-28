@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, dialog, nativeImage, safeStorage, shell } from "electron";
-import type { Preset } from "@shared/schemas";
+import type { CaptionStylesFile, Preset } from "@shared/schemas";
 import { ipcBroadcast } from "./utils/ipc";
 import { openDatabase } from "./db";
 import type { Database } from "./db";
@@ -9,12 +9,14 @@ import { hardwareProfile } from "./hardware";
 import { registerIpc } from "./ipc";
 import { createAppJobs, preflight } from "./jobs";
 import { createProjectService, getProjectRow } from "./projects";
+import { readCaptionStyles } from "./pipeline/captions/styles";
 import { readPresets } from "./pipeline/render/presets";
 import { registerMediaProtocol, registerMediaScheme } from "./protocol";
 import { buildSettingsView, createKeyStore, createSettingsStore, testProvider } from "./settings";
 import { createConsoleLogger } from "./utils/log";
 import {
   binDir,
+  captionStylesPath,
   databasePath,
   defaultProjectsRoot,
   faceModelPath,
@@ -52,6 +54,8 @@ async function start() {
   const bins = { ffmpeg: join(dir, `ffmpeg${EXE}`), ffprobe: join(dir, `ffprobe${EXE}`), whisperCli: join(dir, `whisper-cli${EXE}`), ytDlp: join(dir, `yt-dlp${EXE}`) };
   let presetsCache: Preset[] | undefined;
   const presets = async () => (presetsCache ??= await readPresets(presetsPath(), log));
+  let stylesCache: CaptionStylesFile | undefined;
+  const captionStyles = async () => (stylesCache ??= await readCaptionStyles(captionStylesPath(), log)); // SPEC-090 R8
 
   const keys = createKeyStore({ safeStorage, file: keysFilePath(), log });
   const settings = createSettingsStore({ db, keys, log });
@@ -68,6 +72,7 @@ async function start() {
     modelsDir: modelsDir(),
     faceModel: faceModelPath(),
     presets,
+    captionStyles,
     onChanged: (job) => ipcBroadcast("job:changed", job),
     onProgress: (progress) => ipcBroadcast("job:progress", progress),
     isWindowFocused: () => getMainWindow()?.isFocused() ?? false,
@@ -88,7 +93,7 @@ async function start() {
     settings,
     keys,
     settingsView: async () =>
-      buildSettingsView(settings.get(), { keys, modelsDir: modelsDir(), defaultProjectsRoot: defaultProjectsRoot(), presets: await presets() }),
+      buildSettingsView(settings.get(), { keys, modelsDir: modelsDir(), defaultProjectsRoot: defaultProjectsRoot(), presets: await presets(), captionStyles: await captionStyles() }),
     preflight: (language) =>
       preflight(language, { settings: settings.get(), bins, modelsDir: modelsDir(), exists: existsSync, hasKey: async (id) => (await keys.get(id)) !== undefined }),
     testProvider: (providerId) => testProvider(providerId, { settings: settings.get(), keys, signal: AbortSignal.timeout(TEST_CONNECTION_TIMEOUT_MS) }),

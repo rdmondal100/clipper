@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Done (M1 part); M2 part Draft |
+| **Status** | Done (M1 and M2 parts) |
 | **Milestone** | M1 (static lines), M2 (word highlight, style presets) |
 | **Depends on** | SPEC-001, SPEC-040, SPEC-070, SPEC-170 (fonts, libass) |
 | **Code** | `src/main/pipeline/captions/` (`pages.ts`, `ass.ts`) |
@@ -34,11 +34,28 @@ boxes, readable on a phone, clear of platform buttons.
   bottom-center alignment. `MarginV` = the largest caption safe bottom among the project's presets
   and `MarginL/R` = the largest safe side, because one file serves every preset (SPEC-100).
 - R6. Escape `{`, `}` and `\` in text; line breaks are `\N`.
-- R7. **M2 word highlight:** one dialogue event per word interval showing the whole page, with the
-  active word coloured by an override tag. Override tags may only be placed **between words**,
-  never inside one (a style change splits shaping runs and breaks conjuncts).
-- R8. **M2 style presets:** "Clean" (M1 look), "Bold pop" (yellow active word), "Boxed" (dark box
-  behind text). Stored as JSON so new presets don't need code.
+- R7. **M2 word highlight:** one dialogue event per word interval, each showing the whole page.
+  The page's time is split with no gaps or overlaps: from the page start to the first word's start
+  nothing is highlighted, then word *i* is highlighted from its start until the next word starts,
+  and the last word stays highlighted until the page ends. The active word is coloured by
+  `{\1c&H…&}` before it and `{\r}` after it. Override tags sit only **between words** (after the
+  space before, before the space after), never inside a word: a style change splits shaping runs
+  and breaks conjuncts. Colour only, no scaling: a bigger active word would reflow the line on
+  every word.
+- R8. **M2 style presets** in `resources/caption-styles.json` (Zod: `CaptionStylesFileSchema`), so
+  new presets need no code:
+  - `clean`: the M1 look, no highlight.
+  - `bold-pop` (default): white text, black outline, active word yellow.
+  - `boxed`: white text on a dark translucent box (`BorderStyle 4`, libass's one box per event, so
+    the bn/hi spacer line adds no sliver), active word yellow.
+
+  A style sets font size, fill, outline colour and width, box colour and the highlight colour (or
+  none). The font stays per language (R5).
+- R9. **Choosing a style.** `project.settings.captionStyle` holds a style ID (optional). The file's
+  `default` is used when it's absent. An unknown ID warns once and uses the default. The CLI takes
+  `--caption-style <id>`. The new-project page shows a style picker (shadcn `Select`), filled from
+  the settings view, with Output settings providing the default. The captions settings key includes
+  the resolved style, so changing it reruns captions and render only.
 
 ## Language notes
 
@@ -68,8 +85,16 @@ M1:
 
 M2:
 
-- [ ] Word highlight follows word timing within one frame (33 ms at 30 fps).
-- [ ] Highlighting never changes how a word is shaped (golden PNG of a highlighted Bangla word).
+- [x] Word highlight follows word timing within one frame (33 ms at 30 fps): events tile the page
+      exactly, each starting at its word's start (unit, bn/en/hi).
+- [x] Override tags never land inside a word (unit: strip the tags and you get the page text back,
+      and every tag is next to a space or a line edge).
+- [x] Highlighting never changes how a word is shaped: a libass render of a Bangla and a Hindi page
+      with a highlighted conjunct word has the same glyph coverage as the plain render (≤ 0.5% of
+      pixels differ, ignoring colour). Integration, skipped without ffmpeg.
+- [x] Each preset renders in bn, en and hi (golden PNG per style, checked by eye once).
+- [x] The style file is parsed with Zod; an unknown style ID falls back to the default with one
+      warning; `--caption-style` and the new-project picker set it.
 
 ## Implementation notes (M1)
 
@@ -101,6 +126,31 @@ M2:
   relative names, which avoids escaping Windows drive colons. SPEC-100 must either do the same or
   escape `:` and `\` in the `subtitles=` and `fontsdir=` paths.
 - No reframe stage yet (M2), so captions run right after snap; the stage is per clip.
+
+## Implementation notes (M2)
+
+- Code: `captions/styles.ts` (reads `resources/caption-styles.json`; a built-in Clean style is the
+  fallback when the file is missing), `ass.ts` (`styleFields`, `wordIntervals`, `highlightedLine`),
+  `pages.ts` (`Page.lineWords`: each line's words with their start times; `lines` is unchanged).
+  The style flows like the presets: CLI and main read the file, the worker gets it in the start
+  message, and the settings view lists `{ id, label, highlight }` plus the default.
+- Colours: the Style line takes `&HAABBGGRR` (AA = transparency), but an override tag takes
+  `&HBBGGRR&`. Using the 8-digit form in a tag matched nothing in my tests.
+- **Boxed = libass `BorderStyle 4`** (checked by rendering on 2026-11-29, bundled ffmpeg 9.1): one
+  box around the whole event in `BackColour`. `Outline` does two things there: it pads the box and
+  draws a text outline. So the outline colour is fully transparent (`&HFF000000`) and `Outline` =
+  the padding. `BorderStyle 3` draws one box per line, with a gap where the bn/hi spacer line is.
+- **`captionFontScale`** (new registry field, SPEC-001 table): bn/hi 1.12, en 1. Side by side,
+  Hind and Hind Siliguri looked clearly smaller than Montserrat at the same size (as the M1 notes
+  predicted). Now 72 → 81 for bn/hi; the 16-grapheme line limit still fits 1080 px. The M1 goldens
+  for bn/hi were regenerated and checked by eye again.
+- Shaping check: `styleRender.test.ts` renders a two-line bn and hi page with the conjunct word lit
+  (স্ট্রেস, श्रद्धा), and again unlit. The masks of "pixel differs from the background" must match
+  within 0.5%. Both pass, with plenty of yellow pixels showing the highlight is really there.
+  Goldens per style and language live in `captions/golden/styles/`, checked by eye: conjuncts intact,
+  whole words lit, one padded box.
+- The captions stage is now version 3. Its settings key includes the resolved style, so changing a
+  project's style reruns captions and render only.
 
 ## Open questions
 

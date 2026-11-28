@@ -1,4 +1,4 @@
-import type { Preset } from "@shared/schemas";
+import type { CaptionStylesFile, Preset } from "@shared/schemas";
 import type { StructuredAI, Transcriber } from "../ai/types";
 import type { Bins, DetectFaces } from "../media";
 import { createFaceDetector } from "../media/faces";
@@ -20,6 +20,7 @@ type PipelineDeps = {
   fontsDir: string;
   modelsDir: string;
   presets: Preset[];
+  captionStyles?: CaptionStylesFile; // SPEC-090 R8; absent → the M1 look
   ai?: StructuredAI; // SPEC-110, required from SPEC-060 on
   transcriber: Transcriber; // SPEC-040, built from settings with createTranscriber (SPEC-110)
   faceModel?: string; // SPEC-080: YuNet model path; absent → centred crops
@@ -37,7 +38,7 @@ function buildStages(deps: PipelineDeps): Stage[] {
     createHighlightsStage({ ai: deps.ai }),
     createSnapStage(),
     createReframeStage({ ...(detectFaces ? { detectFaces } : {}), ...(deps.faceModel ? { modelPath: deps.faceModel } : {}) }),
-    createCaptionsStage({ presets: deps.presets }),
+    createCaptionsStage({ presets: deps.presets, ...(deps.captionStyles ? { captionStyles: deps.captionStyles } : {}) }),
     createRenderStage({ bins: deps.bins, fontsDir: deps.fontsDir, presets: deps.presets }),
   ];
 }

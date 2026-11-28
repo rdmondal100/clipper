@@ -13,6 +13,7 @@ import { createPipeline } from "../../src/main/pipeline";
 import type { Pipeline, PipelineDeps } from "../../src/main/pipeline";
 import { createProject, projectPaths, readManifest, readProject } from "../../src/main/pipeline/project";
 import type { ProjectPaths } from "../../src/main/pipeline/project";
+import { readCaptionStyles } from "../../src/main/pipeline/captions/styles";
 import { readPresets } from "../../src/main/pipeline/render/presets";
 import { stageIndex } from "../../src/main/pipeline/stage";
 import { resolveBinDir } from "../bins/binDir";
@@ -185,6 +186,7 @@ async function runClip(args: ClipArgs, deps: CliDeps): Promise<number> {
   const transcription = transcriptionConfig(args, resolved.language);
   // a missing file leaves the list empty; captions then says which file to check
   const presets = await readPresets(join(deps.appDir, "resources", "presets.json"), log);
+  const captionStyles = await readCaptionStyles(join(deps.appDir, "resources", "caption-styles.json"), log); // SPEC-090 R8
   let ai: StructuredAI | undefined = args.llm ? createStructuredAI(llmConfig(args.llm), { key: llmKey(args.llm.kind, deps.env), log }) : undefined;
   if (args.replayLlm !== undefined) {
     try {
@@ -198,6 +200,7 @@ async function runClip(args: ClipArgs, deps: CliDeps): Promise<number> {
     fontsDir: join(deps.appDir, "resources", "fonts"),
     modelsDir,
     presets,
+    captionStyles,
     ai,
     transcriber: createTranscriber(transcription, { whisperCli: bins.whisperCli, modelsDir, key: deps.env.CLIPPER_TRANSCRIBE_KEY }),
     faceModel: join(deps.appDir, "resources", "face", "face_detection_yunet_2023mar.onnx"), // SPEC-080

@@ -83,6 +83,7 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
   const [minSec, setMinSec] = useState("20");
   const [maxSec, setMaxSec] = useState("60");
   const [contentType, setContentType] = useState<string>(NO_CONTENT_TYPE);
+  const [captionStyle, setCaptionStyle] = useState<string>(""); // SPEC-090 R9
   const [problems, setProblems] = useState<string[] | undefined>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -97,6 +98,7 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
     setClipCount(String(defaults.clipCount));
     setMinSec(String(defaults.minSec));
     setMaxSec(String(defaults.maxSec));
+    setCaptionStyle(defaults.captionStyle ?? view.defaultCaptionStyle);
     setLanguage(lastLanguage);
     setInitialized(true);
   }, [view, initialized]);
@@ -151,6 +153,7 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
       maxSec: max,
       presets,
       ...(contentType !== NO_CONTENT_TYPE ? { contentType: contentType as ContentType } : {}),
+      ...(captionStyle ? { captionStyle } : {}),
     };
     const created = await api.invoke("project:create", { sourcePath, language, settings });
     if (!created.ok) {
@@ -253,6 +256,23 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
               </div>
             </div>
           </Field>
+          {view && view.captionStyles.length > 0 ? (
+            <Field label={strings.newProject.captionStyle} htmlFor="caption-style">
+              <Select value={captionStyle} onValueChange={setCaptionStyle}>
+                <SelectTrigger id="caption-style" className="w-48">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {view.captionStyles.map((style) => (
+                    <SelectItem key={style.id} value={style.id}>
+                      {style.label}
+                      {style.highlight ? ` · ${strings.newProject.wordHighlight}` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          ) : null}
           <Field label={`${strings.newProject.contentType} (${strings.common.optional})`}>
             <Select value={contentType} onValueChange={setContentType}>
               <SelectTrigger className="w-48">

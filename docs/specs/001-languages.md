@@ -31,6 +31,7 @@ other file branches on language codes.
 | `sentenceEnders` | `। ॥ ? ! .` | `. ? ! …` | `। ॥ ? ! .` |
 | `captionFont` (candidate, confirm in SPEC-090) | Hind Siliguri Bold | Montserrat ExtraBold | Hind Bold |
 | `captionMaxGraphemesPerLine` (tune in M2) | 16 | 20 | 16 |
+| `captionFontScale` (SPEC-090 M2: Hind draws smaller than Montserrat at the same size) | 1.12 | 1 | 1.12 |
 | `charsPerToken` (conservative, calibrate in M1) | 1.0 | 3.5 | 1.2 |
 | `recommendedWhisperModel` (provisional until SPEC-180) | large-v3-turbo | small | large-v3-turbo |
 | `evalMetric` (SPEC-180: how transcripts are scored) | `cer` | `wer` | `cer` |

@@ -1,4 +1,4 @@
-import { LlmProviderConfigSchema, PresetSchema, StageNameSchema, TranscriptionProviderConfigSchema } from "@shared/schemas";
+import { CaptionStylesFileSchema, LlmProviderConfigSchema, PresetSchema, StageNameSchema, TranscriptionProviderConfigSchema } from "@shared/schemas";
 import { z } from "zod";
 
 // SPEC-120: messages between main and the job worker; both sides parse what they receive
@@ -14,6 +14,7 @@ const StartMessageSchema = z.object({
   modelsDir: z.string(),
   faceModel: z.string().optional(), // SPEC-080
   presets: z.array(PresetSchema),
+  captionStyles: CaptionStylesFileSchema.optional(), // SPEC-090 R8
   llm: z.object({ config: LlmProviderConfigSchema, key: z.string().optional() }).optional(),
   transcription: z.object({ config: TranscriptionProviderConfigSchema, key: z.string().optional() }),
 });

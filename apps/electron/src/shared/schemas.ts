@@ -38,6 +38,7 @@ const ProjectSchema = z.object({
     maxSec: z.number().positive(),
     presets: z.array(PresetIdSchema).min(1),
     contentType: z.enum(["podcast", "lecture", "religious-talk", "tutorial", "vlog", "interview", "other"]).optional(),
+    captionStyle: z.string().optional(), // SPEC-090 R9: a caption-styles.json id; absent → the file's default
   }),
   rights: z.object({ confirmedAt: z.iso.datetime(), url: z.string() }).optional(), // SPEC-190
 });
@@ -309,6 +310,28 @@ const PresetsFileSchema = z.object({
   presets: z.array(PresetSchema),
 });
 
+// SPEC-090 R8: resources/caption-styles.json; colours are RRGGBB, the ASS writer turns them into &HAABBGGRR
+const HexColourSchema = z.string().regex(/^[0-9A-Fa-f]{6}$/);
+
+const CaptionStyleSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  label: z.string().min(1),
+  fontSize: z.number().int().min(40).max(120),
+  text: HexColourSchema,
+  outline: HexColourSchema,
+  outlineWidth: z.number().min(0).max(12),
+  box: z.object({ colour: HexColourSchema, opacity: z.number().min(0).max(1), padding: z.number().min(0).max(40) }).nullable(),
+  highlight: HexColourSchema.nullable(), // the active word's colour (R7); null: no word highlight
+});
+
+const CaptionStylesFileSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    default: z.string(),
+    styles: z.array(CaptionStyleSchema).min(1),
+  })
+  .refine((file) => file.styles.some((style) => style.id === file.default), { message: "default must name one of the styles", path: ["default"] });
+
 // SPEC-110: provider settings as stored. Keys are never part of them (they live in keys.bin), and
 // parsing strips unknown fields, so a stray key-like field can't ride along to the renderer
 const LlmProviderConfigSchema = z.discriminatedUnion("kind", [
@@ -350,6 +373,7 @@ const OutputDefaultsSchema = z
     clipCount: z.number().int().min(1).max(30),
     minSec: z.number().positive(),
     maxSec: z.number().positive(),
+    captionStyle: z.string().optional(), // SPEC-090 R9
   })
   .refine((defaults) => defaults.minSec < defaults.maxSec, { message: "The shortest clip length must be less than the longest", path: ["minSec"] });
 
@@ -443,6 +467,8 @@ type Candidate = z.infer<typeof CandidateSchema>;
 type Candidates = z.infer<typeof CandidatesSchema>;
 type Clip = z.infer<typeof ClipSchema>;
 type ExportMeta = z.infer<typeof ExportMetaSchema>;
+type CaptionStyle = z.infer<typeof CaptionStyleSchema>;
+type CaptionStylesFile = z.infer<typeof CaptionStylesFileSchema>;
 type FacesFile = z.infer<typeof FacesFileSchema>;
 type Reframe = z.infer<typeof ReframeSchema>;
 type Preset = z.infer<typeof PresetSchema>;
@@ -472,6 +498,8 @@ export {
   EvalMatrixEntrySchema,
   EvalMatrixSchema,
   EvalRatingKeySchema,
+  CaptionStyleSchema,
+  CaptionStylesFileSchema,
   ExportMetaSchema,
   FaceBoxSchema,
   FacesFileSchema,
@@ -515,6 +543,8 @@ export type {
   Clip,
   EvalClipRuns,
   EvalRatingKey,
+  CaptionStyle,
+  CaptionStylesFile,
   ExportMeta,
   FacesFile,
   FfprobeOutput,

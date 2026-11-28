@@ -1,11 +1,14 @@
 import { LANGUAGES } from "@shared/languages";
 import type { LanguageCode } from "@shared/languages";
-import type { Page } from "./pages";
+import type { CaptionStyle } from "@shared/schemas";
+import type { Page, PageWord } from "./pages";
+import { CLEAN_CAPTION_STYLE } from "./styles";
 
 const PLAY_RES = { x: 1080, y: 1920 }; // R5
-const FONT_SIZE = 72;
-const OUTLINE = 6;
 const STYLE_NAME = "Caption";
+const BORDER_OUTLINE = 1;
+const BORDER_EVENT_BOX = 4; // libass: one box around the whole event in BackColour; Outline pads it
+const TRANSPARENT = "&HFF000000";
 const BOTTOM_CENTER = 2; // numpad alignment
 const MIDDLE_CENTER = 5; // SPEC-080 split: on the seam between the two halves; MarginV is ignored
 const INDIC_EXTRA_SPACING = 0.15; // bn/hi matras need room above and below (Language notes)
@@ -16,19 +19,58 @@ type AssOptions = {
   marginV: number; // caption safe bottom (SPEC-100 presets)
   marginSide: number;
   position?: "bottom" | "seam"; // seam: SPEC-080 split layout, so captions never cover a face
+  style?: CaptionStyle; // R8; absent: the M1 look
 };
+
+// RRGGBB (+ opacity) → ASS's &HAABBGGRR, where AA is transparency
+function assColour(hex: string, opacity = 1) {
+  const alpha = Math.round((1 - opacity) * 255).toString(16).padStart(2, "0");
+  return `&H${alpha}${hex.slice(4, 6)}${hex.slice(2, 4)}${hex.slice(0, 2)}`.toUpperCase();
+}
+
+// the Style line's colours and border for a preset (R8)
+function styleFields(style: CaptionStyle) {
+  if (style.box) {
+    // the outline only pads the box: it's drawn fully transparent
+    return { primary: assColour(style.text), outline: TRANSPARENT, back: assColour(style.box.colour, style.box.opacity), border: BORDER_EVENT_BOX, width: style.box.padding };
+  }
+  return { primary: assColour(style.text), outline: assColour(style.outline), back: "&H00000000", border: BORDER_OUTLINE, width: style.outlineWidth };
+}
+
+// override tags take &HBBGGRR& (no alpha); the Style line is the one with &HAABBGGRR
+function tagColour(hex: string) {
+  return ("&H" + hex.slice(4, 6) + hex.slice(2, 4) + hex.slice(0, 2) + "&").toUpperCase();
+}
+
+// R7: one line with word `active` coloured; tags only touch the spaces around it, never its letters
+function highlightedLine(words: readonly PageWord[], active: number, colour: string) {
+  return words.map((word, index) => (index === active ? `{\\1c${colour}}${escapeText(word.text)}{\\r}` : escapeText(word.text))).join(" ");
+}
+
+// R7: the page's time split by word starts, with no gaps or overlaps; index -1 = nothing lit yet
+function wordIntervals(page: Page) {
+  const starts = (page.lineWords ?? []).flat().map((word) => word.start);
+  const intervals: Array<{ start: number; end: number; active: number }> = [];
+  if (starts.length === 0 || (starts[0] ?? 0) > page.start) intervals.push({ start: page.start, end: starts[0] ?? page.end, active: -1 });
+  starts.forEach((start, index) => {
+    const begin = Math.max(page.start, start);
+    const end = Math.min(page.end, starts[index + 1] ?? page.end);
+    if (end > begin) intervals.push({ start: begin, end, active: index });
+  });
+  return intervals;
+}
 
 type AssEvent = { start: number; end: number; style: string; lines: string[] };
 type AssStyle = { name: string; fontName: string; fontSize: number; alignment: number; marginL: number; marginR: number; marginV: number };
 
 // bn/hi get their extra line spacing from a spacer line this tall between the two text lines
-function spacerPx(lang: LanguageCode) {
-  return LANGUAGES[lang].script === "Latn" ? 0 : Math.round(FONT_SIZE * INDIC_EXTRA_SPACING);
+function spacerPx(lang: LanguageCode, fontSize: number) {
+  return LANGUAGES[lang].script === "Latn" ? 0 : Math.round(fontSize * INDIC_EXTRA_SPACING);
 }
 
 // the spacer: an empty line whose height comes from a small font size; tags sit between lines, never in a word (R7)
-function spacerLine(px: number) {
-  return `{\\fs${px}}\\h{\\fs${FONT_SIZE}}`;
+function spacerLine(px: number, fontSize: number) {
+  return `{\\fs${px}}\\h{\\fs${fontSize}}`;
 }
 
 // R6: `\{` and `\}` are libass's literal braces; a word joiner after `\` stops `\N`, `\n`, `\h` from forming
@@ -45,16 +87,32 @@ function assTime(seconds: number) {
   return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`;
 }
 
-// SPEC-090 M1: static two-line pages, white bold text with a black outline
+// SPEC-090: two-line pages in a style preset (M1 look by default), with the active word lit (R7)
 function writeAss(pages: Page[], options: AssOptions) {
   const { lang, marginV, marginSide } = options;
+  const preset = options.style ?? CLEAN_CAPTION_STYLE;
+  const fontSize = Math.round(preset.fontSize * LANGUAGES[lang].captionFontScale); // same visual size in every script
   const alignment = options.position === "seam" ? MIDDLE_CENTER : BOTTOM_CENTER;
   const font = LANGUAGES[lang].captionFont.family;
-  const spacer = spacerPx(lang);
-  const separator = spacer > 0 ? `\\N${spacerLine(spacer)}\\N` : "\\N";
-  const style = [STYLE_NAME, font, FONT_SIZE, "&H00FFFFFF", "&H00FFFFFF", "&H00000000", "&H00000000", -1, 0, 0, 0, 100, 100, 0, 0, 1, OUTLINE, 0, alignment, marginSide, marginSide, marginV, 1];
-  const events = pages.map((page) =>
-    `Dialogue: 0,${assTime(page.start)},${assTime(page.end)},${STYLE_NAME},,0,0,0,,${page.lines.map(escapeText).join(separator)}`);
+  const spacer = spacerPx(lang, fontSize);
+  const separator = spacer > 0 ? `\\N${spacerLine(spacer, fontSize)}\\N` : "\\N";
+  const fields = styleFields(preset);
+  const style = [STYLE_NAME, font, fontSize, fields.primary, fields.primary, fields.outline, fields.back, -1, 0, 0, 0, 100, 100, 0, 0, fields.border, fields.width, 0, alignment, marginSide, marginSide, marginV, 1];
+  const dialogue = (start: number, end: number, text: string) => `Dialogue: 0,${assTime(start)},${assTime(end)},${STYLE_NAME},,0,0,0,,${text}`;
+  const highlight = preset.highlight ? tagColour(preset.highlight) : undefined;
+  const events = pages.flatMap((page) => {
+    const lineWords = page.lineWords;
+    if (!highlight || !lineWords) return [dialogue(page.start, page.end, page.lines.map(escapeText).join(separator))];
+    return wordIntervals(page).map(({ start, end, active }) => {
+      let offset = 0; // flat word index → (line, word in line)
+      const lines = lineWords.map((words) => {
+        const line = highlightedLine(words, active - offset, highlight);
+        offset += words.length;
+        return line;
+      });
+      return dialogue(start, end, lines.join(separator));
+    });
+  });
 
   return [
     "[Script Info]",

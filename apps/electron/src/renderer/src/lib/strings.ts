@@ -50,6 +50,8 @@ const strings = {
     lengthRange: (min: number, max: number) => `${min}–${max} s`,
     minLabel: "Shortest (s)",
     maxLabel: "Longest (s)",
+    captionStyle: "Caption style",
+    wordHighlight: "word highlight",
     contentType: "Kind of video",
     contentTypeNone: "Not set",
     contentTypes: {

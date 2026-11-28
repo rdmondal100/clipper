@@ -1,4 +1,4 @@
-import type { AppSettings, Preset } from "@shared/schemas";
+import type { AppSettings, CaptionStylesFile, Preset } from "@shared/schemas";
 import type { Job } from "@shared/types";
 import type { Bins } from "../media";
 import type { ProjectRow } from "../projects/repo";
@@ -14,6 +14,7 @@ type StartDeps = {
   modelsDir: string;
   faceModel?: string; // SPEC-080
   presets: () => Promise<Preset[]>;
+  captionStyles?: () => Promise<CaptionStylesFile>; // SPEC-090 R8
   exists: (path: string) => boolean;
 };
 
@@ -46,6 +47,7 @@ async function buildStartMessage(job: Job, project: ProjectRow, deps: StartDeps)
       modelsDir: deps.modelsDir,
       ...(deps.faceModel ? { faceModel: deps.faceModel } : {}),
       presets: await deps.presets(),
+      ...(deps.captionStyles ? { captionStyles: await deps.captionStyles() } : {}),
       ...(llm ? { llm: { config: llm, ...(llmKey ? { key: llmKey } : {}) } } : {}),
       transcription: { config: transcription, ...(transcriptionKey ? { key: transcriptionKey } : {}) },
     },

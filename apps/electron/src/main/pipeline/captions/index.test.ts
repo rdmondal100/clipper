@@ -39,14 +39,14 @@ function clip(id: string, start: number, end: number): Clip {
   return { id, candidateId: id, start, end, firstSegment: 1, lastSegment: 2, title: "t", hook: "h", total: 70, flags: [] };
 }
 
-async function projectWith(presets: PresetId[], files: { transcript?: boolean; clips?: Clip[] } = {}) {
+async function projectWith(presets: PresetId[], files: { transcript?: boolean; clips?: Clip[] } = {}, captionStyle?: string) {
   const sourcePath = join(root, "source.mp4");
   await writeFile(sourcePath, "not really a video");
   const { paths } = await createProject({
     root: join(root, "projects"),
     sourcePath,
     language: "en",
-    settings: { clipCount: 3, minSec: 1, maxSec: 60, presets },
+    settings: { clipCount: 3, minSec: 1, maxSec: 60, presets, ...(captionStyle ? { captionStyle } : {}) },
   });
   if (files.transcript !== false) {
     await writeJsonAtomic(paths.transcript, { schemaVersion: 1, language: "en", provider: "fake", model: "base", durationSec: 10, words: WORDS, scriptCheck: { ok: true }, warnings: [] });
@@ -86,6 +86,31 @@ describe("captions stage", () => {
     expect((await captions(paths)).ok).toBe(true);
     expect(parseAss(await readFile(paths.captions("c01"), "utf8")).styles[0]?.alignment).toBe(5);
     expect(parseAss(await readFile(paths.captions("c02"), "utf8")).styles[0]?.alignment).toBe(2);
+  });
+
+  it("uses the project's caption style, and the default with one warning for an unknown id (R9)", async () => {
+    const styles = {
+      schemaVersion: 1 as const,
+      default: "bold-pop",
+      styles: [
+        { id: "bold-pop", label: "Bold pop", fontSize: 76, text: "FFFFFF", outline: "000000", outlineWidth: 7, box: null, highlight: "FFD60A" },
+        { id: "boxed", label: "Boxed", fontSize: 68, text: "FFFFFF", outline: "000000", outlineWidth: 0, box: { colour: "000000", opacity: 0.65, padding: 14 }, highlight: "FFD60A" },
+      ],
+    };
+    const run = async (captionStyle: string | undefined) => {
+      const paths = await projectWith(["youtube-shorts"], {}, captionStyle);
+      const warnings: string[] = [];
+      const log = { ...silentLogger, warn: (message: string) => warnings.push(message) };
+      const runner = createRunner({ stages: [createCaptionsStage({ presets: PRESETS, captionStyles: styles })], log });
+      expect((await runner.run(paths.dir, { signal: new AbortController().signal })).ok).toBe(true);
+      return { ass: parseAss(await readFile(paths.captions("c01"), "utf8")), warnings };
+    };
+    expect((await run("boxed")).ass.styles[0]?.fontSize).toBe(68);
+    const fallback = await run("neon");
+    expect(fallback.ass.styles[0]?.fontSize).toBe(76);
+    expect(fallback.warnings).toEqual(['The caption style "neon" no longer exists, so captions use "Bold pop".']);
+    // bold-pop lights words: one event per word on c01's page
+    expect((await run(undefined)).ass.events.length).toBe(4);
   });
 
   it("fails with a clear message when the transcript is missing", async () => {

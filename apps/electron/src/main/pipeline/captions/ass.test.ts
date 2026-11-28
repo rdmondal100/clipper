@@ -28,7 +28,7 @@ describe("writeAss (R5, R6)", () => {
 
     expect(parsed.info).toMatchObject({ PlayResX: "1080", PlayResY: "1920", WrapStyle: "2" });
     expect(parsed.styles).toEqual([
-      { name: "Caption", fontName: LANGUAGES[lang].captionFont.family, fontSize: 72, alignment: 2, marginL: 60, marginR: 60, marginV: 440 },
+      { name: "Caption", fontName: LANGUAGES[lang].captionFont.family, fontSize: Math.round(72 * LANGUAGES[lang].captionFontScale), alignment: 2, marginL: 60, marginR: 60, marginV: 440 },
     ]);
     expect(parsed.events).toEqual(pages.map((page) => ({ ...page, style: "Caption" })));
   });
@@ -38,11 +38,11 @@ describe("writeAss (R5, R6)", () => {
     expect(style).toBe("Style: Caption,Montserrat ExtraBold,72,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,6,0,2,60,60,420,1");
   });
 
-  it("adds 15% line spacing for Bangla and Hindi, none for English", () => {
+  it("adds 15% line spacing for Bangla and Hindi (at their scaled size, 72 × 1.12 = 81), none for English", () => {
     const line = (lang: "bn" | "en" | "hi") =>
       writeAss([{ start: 0, end: 1, lines: ["a", "b"] }], { lang, marginV: 420, marginSide: 60 }).split("\n").find((text) => text.startsWith("Dialogue:"));
     expect(line("en")).toBe("Dialogue: 0,0:00:00.00,0:00:01.00,Caption,,0,0,0,,a\\Nb");
-    expect(line("bn")).toBe("Dialogue: 0,0:00:00.00,0:00:01.00,Caption,,0,0,0,,a\\N{\\fs11}\\h{\\fs72}\\Nb");
+    expect(line("bn")).toBe("Dialogue: 0,0:00:00.00,0:00:01.00,Caption,,0,0,0,,a\\N{\\fs12}\\h{\\fs81}\\Nb");
     expect(line("hi")).toBe(line("bn"));
   });
 });

@@ -91,6 +91,8 @@ type SettingsView = {
   modelsDir: string;
   projectsRoot: string; // the one in use (stored or default)
   presets: { id: PresetId; label: string }[];
+  captionStyles: { id: string; label: string; highlight: boolean }[]; // SPEC-090 R9
+  defaultCaptionStyle: string; // the styles file's default, used when settings name none
 };
 
 // SPEC-155 R8, R9

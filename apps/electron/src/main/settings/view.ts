@@ -2,7 +2,7 @@ import { readdir } from "node:fs/promises";
 import { WHISPER_MODELS } from "@shared/languages";
 import type { WhisperModel } from "@shared/languages";
 import { providerPrivacy } from "@shared/providers";
-import type { AppSettings, Preset } from "@shared/schemas";
+import type { AppSettings, CaptionStylesFile, Preset } from "@shared/schemas";
 import type { KeyStatus, SettingsView } from "@shared/types";
 import { allTranscriptionChoices } from "./resolve";
 
@@ -11,6 +11,7 @@ type ViewDeps = {
   modelsDir: string;
   defaultProjectsRoot: string;
   presets: Preset[];
+  captionStyles: CaptionStylesFile; // SPEC-090 R9
   listDir?: (dir: string) => Promise<string[]>;
 };
 
@@ -42,6 +43,8 @@ async function buildSettingsView(settings: AppSettings, deps: ViewDeps): Promise
     modelsDir: deps.modelsDir,
     projectsRoot: settings.projectsRoot ?? deps.defaultProjectsRoot,
     presets: deps.presets.map((preset) => ({ id: preset.id, label: preset.label })),
+    captionStyles: deps.captionStyles.styles.map((style) => ({ id: style.id, label: style.label, highlight: style.highlight !== null })),
+    defaultCaptionStyle: deps.captionStyles.default,
   };
 }
 

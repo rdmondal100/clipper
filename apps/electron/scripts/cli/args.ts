@@ -43,7 +43,7 @@ const TRANSCRIBERS: readonly TranscriberKind[] = ["whisper-local", "openai-compa
 // Groq's OpenAI-compatible endpoint: fast, supports bn/hi and word timestamps
 const DEFAULT_TRANSCRIBE_URL = "https://api.groq.com/openai/v1";
 const DEFAULT_TRANSCRIBE_MODEL = "whisper-large-v3";
-const SETTING_OPTIONS = ["clips", "min", "max", "preset"] as const;
+const SETTING_OPTIONS = ["clips", "min", "max", "preset", "caption-style"] as const;
 const LLM_KINDS: readonly LlmKind[] = ["ollama", "openai-compatible", "anthropic", "openai", "google"];
 const DEFAULT_OLLAMA_URL = "http://localhost:11434";
 // Ollama's own default context is small and silently cuts prompts (SPEC-110 R2); cloud models take far more
@@ -61,6 +61,7 @@ const USAGE = `Usage: npm run clip -- <video> --lang ${LANGUAGE_CODES.join("|")}
   --min <sec>            default ${DEFAULT_SETTINGS.minSec} (new projects only)
   --max <sec>            default ${DEFAULT_SETTINGS.maxSec} (new projects only)
   --preset <a,b>         default ${DEFAULT_SETTINGS.presets.join(",")} (new projects only)
+  --caption-style <id>   clean | bold-pop | boxed (resources/caption-styles.json; new projects only)
   --llm <kind:model>     ${LLM_KINDS.join(" | ")}, e.g. ollama:<model>
                          keys: CLIPPER_ANTHROPIC_KEY, CLIPPER_OPENAI_KEY, CLIPPER_GOOGLE_KEY,
                          CLIPPER_OPENAI_COMPAT_KEY (optional)
@@ -86,6 +87,7 @@ const OPTIONS = {
   min: { type: "string" },
   max: { type: "string" },
   preset: { type: "string" },
+  "caption-style": { type: "string" },
   llm: { type: "string" },
   "llm-url": { type: "string" },
   context: { type: "string" },
@@ -188,12 +190,20 @@ function parseClipCount(value: string) {
   return count;
 }
 
+// SPEC-090 R9: an id from resources/caption-styles.json; an unknown one falls back with a warning at run time
+function parseCaptionStyle(value: string) {
+  const id = value.trim();
+  if (!/^[a-z0-9-]+$/.test(id)) throw new ArgError(`--caption-style takes a style id like bold-pop, clean or boxed, got "${value}".`);
+  return id;
+}
+
 function parseSettings(values: Partial<Record<(typeof SETTING_OPTIONS)[number], string>>): Project["settings"] {
   const settings = {
     clipCount: values.clips === undefined ? DEFAULT_SETTINGS.clipCount : parseClipCount(values.clips),
     minSec: values.min === undefined ? DEFAULT_SETTINGS.minSec : parseSeconds("min", values.min),
     maxSec: values.max === undefined ? DEFAULT_SETTINGS.maxSec : parseSeconds("max", values.max),
     presets: values.preset === undefined ? DEFAULT_SETTINGS.presets : parseList("preset", values.preset, PresetIdSchema.options),
+    ...(values["caption-style"] === undefined ? {} : { captionStyle: parseCaptionStyle(values["caption-style"]) }),
   };
   if (settings.minSec >= settings.maxSec) {
     throw new ArgError(`--min (${settings.minSec}) must be shorter than --max (${settings.maxSec}).`);

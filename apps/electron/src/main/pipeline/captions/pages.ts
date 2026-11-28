@@ -6,7 +6,8 @@ const PAUSE_SEC = 0.4; // R3
 const MAX_PAGE_SEC = 2.5; // R3
 const HOLD_SEC = 0.4; // how long a page stays up after its last word when nothing follows at once
 
-type Page = { start: number; end: number; lines: string[] };
+type PageWord = { text: string; start: number }; // R7: when each word starts, on clip time
+type Page = { start: number; end: number; lines: string[]; lineWords?: PageWord[][] };
 
 // R1: the clip's words on clip time; snap keeps edges between words, overlap guards rounding
 function clipWords(words: Word[], start: number, end: number): Word[] {
@@ -71,9 +72,16 @@ function buildPages(words: Word[], lang: LanguageCode, clipDuration: number): Pa
     const nextStart = groups[index + 1]?.[0]?.s ?? clipDuration;
     // stay up until the next page when it follows closely, so captions don't flicker
     const end = round3(Math.max(lastEnd, Math.min(nextStart, lastEnd + HOLD_SEC)));
-    return { start, end, lines: lines.map((line) => line.join(" ")) };
+    // the same words line by line, with their start times, for the word highlight (R7)
+    let next = 0;
+    const lineWords = lines.map((line) => line.map(() => {
+      const word = group[next] as Word;
+      next += 1;
+      return { text: word.w, start: word.s };
+    }));
+    return { start, end, lines: lines.map((line) => line.join(" ")), lineWords };
   });
 }
 
 export { breakLines, buildPages, clipWords };
-export type { Page };
+export type { Page, PageWord };

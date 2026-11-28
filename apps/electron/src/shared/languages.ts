@@ -22,6 +22,7 @@ type LanguageInfo = {
   sentenceEnders: readonly string[];
   captionFont: { family: string; file: string }; // candidates until the SPEC-090 render test
   captionMaxGraphemesPerLine: number; // tuned in M2
+  captionFontScale: number; // SPEC-090 M2: Hind's tall metrics draw bn/hi smaller than Montserrat at the same size
   charsPerToken: number; // conservative LLM budget estimate, calibrated in M1
   recommendedWhisperModel: WhisperModel; // provisional until SPEC-180
   evalMetric: "wer" | "cer"; // SPEC-180: Indic spacing varies, so bn/hi are scored per character
@@ -43,6 +44,7 @@ const LANGUAGES: Record<LanguageCode, LanguageInfo> = {
     sentenceEnders: ["।", "॥", "?", "!", "."],
     captionFont: { family: "Hind Siliguri", file: "HindSiliguri-Bold.ttf" },
     captionMaxGraphemesPerLine: 16,
+    captionFontScale: 1.12,
     charsPerToken: 1.0,
     recommendedWhisperModel: "large-v3-turbo",
     evalMetric: "cer",
@@ -68,6 +70,7 @@ const LANGUAGES: Record<LanguageCode, LanguageInfo> = {
     sentenceEnders: [".", "?", "!", "…"],
     captionFont: { family: "Montserrat ExtraBold", file: "Montserrat-ExtraBold.ttf" },
     captionMaxGraphemesPerLine: 20,
+    captionFontScale: 1,
     charsPerToken: 3.5,
     recommendedWhisperModel: "small",
     evalMetric: "wer",
@@ -93,6 +96,7 @@ const LANGUAGES: Record<LanguageCode, LanguageInfo> = {
     sentenceEnders: ["।", "॥", "?", "!", "."],
     captionFont: { family: "Hind", file: "Hind-Bold.ttf" },
     captionMaxGraphemesPerLine: 16,
+    captionFontScale: 1.12,
     charsPerToken: 1.2,
     recommendedWhisperModel: "large-v3-turbo",
     evalMetric: "cer",

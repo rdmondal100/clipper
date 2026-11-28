@@ -48,6 +48,11 @@ function faceModelPath() {
   return join(resourcesDir(), "face", "face_detection_yunet_2023mar.onnx");
 }
 
+// SPEC-090 R8
+function captionStylesPath() {
+  return join(resourcesDir(), "caption-styles.json");
+}
+
 function presetsPath() {
   return join(resourcesDir(), "presets.json");
 }
@@ -73,6 +78,7 @@ function databasePath() {
 
 export {
   binDir,
+  captionStylesPath,
   databasePath,
   defaultProjectsRoot,
   faceModelPath,

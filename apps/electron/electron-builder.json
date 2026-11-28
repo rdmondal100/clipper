@@ -28,6 +28,10 @@
       "to": "presets.json"
     },
     {
+      "from": "resources/caption-styles.json",
+      "to": "caption-styles.json"
+    },
+    {
       "from": "resources/fonts",
       "to": "fonts"
     },
