@@ -9,9 +9,10 @@ supersedes it; don't edit the old one's decision.
 | [0002](0002-pipeline-never-imports-electron.md) | The pipeline never imports Electron | Accepted |
 | [0003](0003-llm-returns-segment-ids.md) | The LLM returns segment IDs, never timestamps | Accepted |
 | [0004](0004-three-languages.md) | Three languages (bn, en, hi), one per project | Accepted |
-| [0005](0005-files-plus-sqlite.md) | Project folders + SQLite, no server | Accepted |
+| [0005](0005-files-plus-sqlite.md) | Project folders + SQLite, no server | Accepted (library amended by 0008) |
 | [0006](0006-ffmpeg-licensing.md) | FFmpeg build and licence | Open — decide before M5 |
 | 0007 | Default models per language | To be written in M1.5 (SPEC-180) |
+| [0008](0008-node-sqlite.md) | Built-in node:sqlite instead of better-sqlite3 + Drizzle | Accepted |
 
 Template:
 
