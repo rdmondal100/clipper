@@ -21,7 +21,10 @@ fixtures/
     llm/                    SPEC-060 tests: map-{bn,en,hi}.json hold segments + one map answer;
                             hand-written in the model's answer shape, not captured live yet (--replay-llm later)
     faces/                  recorded face detections (SPEC-080 tests)
+  eval/                     SPEC-180 matrix, results (committed) and runs (git-ignored); see eval/README.md
 ```
+
+Evaluation videos must be at least 60 s long (ingest's minimum).
 
 ## Sources and licences
 

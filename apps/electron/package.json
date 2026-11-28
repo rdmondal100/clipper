@@ -15,7 +15,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "clip": "tsx --tsconfig tsconfig.node.json scripts/clip.ts",
-    "check:bins": "tsx --tsconfig tsconfig.node.json scripts/check-bins.ts"
+    "check:bins": "tsx --tsconfig tsconfig.node.json scripts/check-bins.ts",
+    "eval:transcripts": "tsx --tsconfig tsconfig.node.json scripts/eval-transcripts.ts",
+    "eval:clips": "tsx --tsconfig tsconfig.node.json scripts/eval-clips.ts"
   },
   "devDependencies": {
     "@ai-sdk/anthropic": "^4.0.110",

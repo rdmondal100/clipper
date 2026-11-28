@@ -21,6 +21,9 @@ apps/electron/fixtures/**/*.wav
 # CLI output
 apps/electron/.projects/
 
+# SPEC-180 evaluation runs (projects, clips, rating folders)
+apps/electron/fixtures/eval/runs/
+
 # OS / editor
 .DS_Store
 Thumbs.db

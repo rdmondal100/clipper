@@ -79,7 +79,7 @@ describe("computeLoudness (RMS dBFS per 0.5 s)", () => {
     const whole = await loudnessOf(wav(samples, { list: true }), { chunkBytes: 7 });
     expect(whole[0]).toBe(SILENCE_DBFS);
     expect(whole[1]).toBeCloseTo(20 * Math.log10(0.5), 2);
-  });
+  }, 30_000); // thousands of 7-byte reads: slow when the whole suite runs in parallel
 
   it("rejects a WAV that isn't 16-bit mono PCM", async () => {
     await expect(loudnessOf(wav(new Int16Array(32000), { channels: 2 }))).rejects.toThrow("16-bit mono PCM");

@@ -263,5 +263,5 @@ async function runClip(args: ClipArgs, deps: CliDeps): Promise<number> {
   return 1;
 }
 
-export { runClip };
+export { llmConfig, llmKey, runClip };
 export type { CliDeps };

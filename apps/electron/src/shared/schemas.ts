@@ -369,6 +369,34 @@ const LlmReplayEntrySchema = z.object({
   ]),
 });
 
+// SPEC-180: fixtures/eval/matrix.json; each entry is a list of npm run clip options
+const EvalMatrixEntrySchema = z.object({
+  args: z.array(z.string()).min(1),
+  prompt: z.boolean().default(true), // false: run without the registry's whisperPrompt
+  label: z.string().min(1).optional(),
+});
+
+const EvalMatrixSchema = z.object({
+  transcribers: z.array(EvalMatrixEntrySchema).default([]),
+  clipTranscriber: EvalMatrixEntrySchema.optional(),
+  clipArgs: z.array(z.string()).default([]),
+  llms: z.array(EvalMatrixEntrySchema).default([]),
+});
+
+// SPEC-180: fixtures/eval/results/clips.json, what eval:clips ran; --score reads it back
+const CheckStatusSchema = z.enum(["pass", "fail", "skipped"]);
+const EvalClipRunsSchema = z.object({
+  schemaVersion: z.literal(1),
+  llms: z.array(z.object({ label: z.string(), slug: z.string(), languageCheck: z.record(LanguageCodeSchema, CheckStatusSchema) })),
+  runs: z.array(z.object({ language: LanguageCodeSchema, fixture: z.string(), llm: z.string(), clips: z.number().int().nonnegative(), error: z.string().optional() })),
+});
+
+// SPEC-180: fixtures/eval/results/ratings-key.json, blind rating ID → the LLM that made the clip
+const EvalRatingKeySchema = z.object({
+  schemaVersion: z.literal(1),
+  entries: z.array(z.object({ id: z.string(), language: LanguageCodeSchema, fixture: z.string(), llm: z.string(), clipId: z.string() })),
+});
+
 type Project = z.infer<typeof ProjectSchema>;
 type StageName = z.infer<typeof StageNameSchema>;
 type StageRecord = z.infer<typeof StageRecordSchema>;
@@ -397,6 +425,8 @@ type OutputDefaults = z.infer<typeof OutputDefaultsSchema>;
 type AppSettings = z.infer<typeof AppSettingsSchema>;
 type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
 type KeyFile = z.infer<typeof KeyFileSchema>;
+type EvalClipRuns = z.infer<typeof EvalClipRunsSchema>;
+type EvalRatingKey = z.infer<typeof EvalRatingKeySchema>;
 
 export {
   AppSettingsSchema,
@@ -408,6 +438,10 @@ export {
   CandidatesSchema,
   ClipSchema,
   ClipsSchema,
+  EvalClipRunsSchema,
+  EvalMatrixEntrySchema,
+  EvalMatrixSchema,
+  EvalRatingKeySchema,
   ExportMetaSchema,
   FfprobeOutputSchema,
   KeyFileSchema,
@@ -446,6 +480,8 @@ export type {
   Candidate,
   Candidates,
   Clip,
+  EvalClipRuns,
+  EvalRatingKey,
   ExportMeta,
   FfprobeOutput,
   KeyFile,

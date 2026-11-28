@@ -33,6 +33,7 @@ other file branches on language codes.
 | `captionMaxGraphemesPerLine` (tune in M2) | 16 | 20 | 16 |
 | `charsPerToken` (conservative, calibrate in M1) | 1.0 | 3.5 | 1.2 |
 | `recommendedWhisperModel` (provisional until SPEC-180) | large-v3-turbo | small | large-v3-turbo |
+| `evalMetric` (SPEC-180: how transcripts are scored) | `cer` | `wer` | `cer` |
 | `promptName` | Bangla (Bengali script) | English | Hindi (Devanagari script) |
 | `whisperPrompt` (evaluate in SPEC-180) | আজকের আলোচনায় আমরা কথা বলব। | Today we're going to talk about this. | आज की चर्चा में हम बात करेंगे। |
 | `continuationWords` (SPEC-070) | আর, কিন্তু, তো, তাহলে, মানে | and, but, so, because, then | और, लेकिन, तो, क्योंकि, मतलब |

@@ -24,6 +24,7 @@ type LanguageInfo = {
   captionMaxGraphemesPerLine: number; // tuned in M2
   charsPerToken: number; // conservative LLM budget estimate, calibrated in M1
   recommendedWhisperModel: WhisperModel; // provisional until SPEC-180
+  evalMetric: "wer" | "cer"; // SPEC-180: Indic spacing varies, so bn/hi are scored per character
   promptName: string; // how prompts name the language
   whisperPrompt: string; // nudges Whisper to punctuate (SPEC-040 R2)
   continuationWords: readonly string[]; // clip openings that sound mid-thought (SPEC-070 R5)
@@ -44,6 +45,7 @@ const LANGUAGES: Record<LanguageCode, LanguageInfo> = {
     captionMaxGraphemesPerLine: 16,
     charsPerToken: 1.0,
     recommendedWhisperModel: "large-v3-turbo",
+    evalMetric: "cer",
     promptName: "Bangla (Bengali script)",
     whisperPrompt: "আজকের আলোচনায় আমরা কথা বলব।",
     continuationWords: ["আর", "কিন্তু", "তো", "তাহলে", "মানে"],
@@ -68,6 +70,7 @@ const LANGUAGES: Record<LanguageCode, LanguageInfo> = {
     captionMaxGraphemesPerLine: 20,
     charsPerToken: 3.5,
     recommendedWhisperModel: "small",
+    evalMetric: "wer",
     promptName: "English",
     whisperPrompt: "Today we're going to talk about this.",
     continuationWords: ["and", "but", "so", "because", "then"],
@@ -92,6 +95,7 @@ const LANGUAGES: Record<LanguageCode, LanguageInfo> = {
     captionMaxGraphemesPerLine: 16,
     charsPerToken: 1.2,
     recommendedWhisperModel: "large-v3-turbo",
+    evalMetric: "cer",
     promptName: "Hindi (Devanagari script)",
     whisperPrompt: "आज की चर्चा में हम बात करेंगे।",
     continuationWords: ["और", "लेकिन", "तो", "क्योंकि", "मतलब"],
