@@ -26,7 +26,7 @@ type ClipArgs = {
   transcribeUrl: string; // openai-compatible-transcription only
   transcribeModel: string;
   llm?: LlmChoice; // undefined: none given; a stage that needs one stops the run first (SPEC-160 R4)
-  pending: string[]; // M1 options that were given but have no stage to use them yet
+  replayLlm?: string; // R7: folder of recorded LLM answers, as typed
   json: boolean;
 };
 
@@ -44,8 +44,6 @@ const TRANSCRIBERS: readonly TranscriberKind[] = ["whisper-local", "openai-compa
 const DEFAULT_TRANSCRIBE_URL = "https://api.groq.com/openai/v1";
 const DEFAULT_TRANSCRIBE_MODEL = "whisper-large-v3";
 const SETTING_OPTIONS = ["clips", "min", "max", "preset"] as const;
-// accepted now so scripts don't break later; drop one from this list when its spec wires it up
-const PENDING_OPTIONS = ["replay-llm"] as const;
 const LLM_KINDS: readonly LlmKind[] = ["ollama", "openai-compatible", "anthropic", "openai", "google"];
 const DEFAULT_OLLAMA_URL = "http://localhost:11434";
 // Ollama's own default context is small and silently cuts prompts (SPEC-110 R2); cloud models take far more
@@ -73,7 +71,7 @@ const USAGE = `Usage: npm run clip -- <video> --lang ${LANGUAGE_CODES.join("|")}
   --transcribe-url <url> cloud transcription base URL, default ${DEFAULT_TRANSCRIBE_URL}
   --transcribe-model <m> cloud transcription model, default ${DEFAULT_TRANSCRIBE_MODEL}
                          (the key comes from CLIPPER_TRANSCRIBE_KEY)
-  --replay-llm <dir>     replay recorded LLM responses
+  --replay-llm <dir>     replay recorded LLM answers; with --llm, record the missing ones
   --json                 JSON lines instead of text
 
 Exit codes: 0 done, 1 a stage failed, 2 bad arguments or missing binaries, 130 cancelled.`;
@@ -249,7 +247,7 @@ function parseOrThrow(argv: string[]): ParsedArgs {
       force: values.force === undefined ? [] : parseList("force", values.force, StageNameSchema.options),
       ...parseTranscription(values),
       llm: parseLlm(values),
-      pending: PENDING_OPTIONS.filter((option) => values[option] !== undefined).map((option) => `--${option}`),
+      replayLlm: values["replay-llm"],
       json: values.json,
     },
   };

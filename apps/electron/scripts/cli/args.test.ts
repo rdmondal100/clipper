@@ -26,7 +26,7 @@ describe("parseClipArgs", () => {
       transcribeUrl: DEFAULT_TRANSCRIBE_URL,
       transcribeModel: DEFAULT_TRANSCRIBE_MODEL,
       llm: undefined,
-      pending: [],
+      replayLlm: undefined,
       json: false,
     });
   });
@@ -123,9 +123,8 @@ describe("parseClipArgs", () => {
     );
   });
 
-  it("collects M1 options that nothing uses yet, so the CLI can say so", () => {
-    const args = ok(["talk.mp4", "--lang", "bn", "--llm", "ollama:some-model", "--context", "8192", "--replay-llm", "fixtures/recorded/llm"]);
-    expect(args.pending).toEqual(["--replay-llm"]);
+  it("keeps --replay-llm as typed (R7)", () => {
+    expect(ok(["talk.mp4", "--lang", "bn", "--replay-llm", "recorded/llm"]).replayLlm).toBe("recorded/llm");
   });
 
   it("reads --llm as kind:model, keeping colons in the model name (SPEC-110)", () => {

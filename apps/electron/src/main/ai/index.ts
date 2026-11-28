@@ -2,6 +2,7 @@
 // transcription (createTranscriber, SPEC-040). No Electron imports here: the worker and the CLI both use it.
 
 export { createStructuredAI, defaultTimeoutMs } from "./llm";
+export { createReplayAI, REPLAY_MESSAGES, requestHash } from "./replay";
 export type { LlmDeps } from "./llm";
 export { createScrubbingLogger, scrubSecrets } from "./scrub";
 export { languagePrompt, RIVER_ID, testConnection } from "./testConnection";

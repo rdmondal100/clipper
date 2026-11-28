@@ -323,13 +323,6 @@ describe("runClip with stages", () => {
     expect(again.text).toContain("Running segment");
   });
 
-  it("warns once about M1 options that have no stage yet", async () => {
-    const result = await run([`videos/${VIDEO_NAME}`, "--lang", "en", "--llm", "ollama:some-model", "--context", "8192", "--replay-llm", "fixtures/recorded/llm"]);
-    expect(result.code).toBe(0);
-    // --llm and --context are wired (SPEC-110); only --replay-llm still waits for SPEC-060
-    expect(result.err).toEqual(["warning: Ignored for now (the stages that use them aren't built yet): --replay-llm"]);
-  });
-
   it("--json writes only JSON lines on stdout and ends with the result", async () => {
     const result = await run([`videos/${VIDEO_NAME}`, "--lang", "en", "--json"], { createPipeline: withStages([fakeStage("segment")]) });
 
@@ -352,6 +345,25 @@ describe("runClip with an LLM (SPEC-110 R9)", () => {
     };
     return { seen, create };
   }
+
+  it("--replay-llm records with --llm, then stands in for it (R7)", async () => {
+    const recording = llmPipeline();
+    const recorded = await run([`videos/${VIDEO_NAME}`, "--lang", "en", "--llm", "ollama:qwen3:8b", "--replay-llm", "recorded"], { createPipeline: recording.create });
+    expect(recorded.code).toBe(0);
+    expect(recording.seen.ai?.model).toBe("qwen3:8b");
+
+    const replaying = llmPipeline();
+    const replayed = await run([`videos/${VIDEO_NAME}`, "--lang", "en", "--replay-llm", "recorded"], { createPipeline: replaying.create });
+    expect(replayed.code).toBe(0);
+    expect([replaying.seen.ai?.id, replaying.seen.ai?.model]).toEqual(["ollama", "qwen3:8b"]);
+  });
+
+  it("exits 2 with --replay-llm on an empty folder and no --llm", async () => {
+    const result = await run([`videos/${VIDEO_NAME}`, "--lang", "en", "--replay-llm", "nothing-here"], { createPipeline: llmPipeline().create });
+    expect(result.code).toBe(2);
+    expect(result.text).toContain("Run once with --llm to record them.");
+    expect(await projectFolders()).toEqual([]);
+  });
 
   it("exits 2 before creating a project when a stage needs the LLM and --llm is missing", async () => {
     const result = await run([`videos/${VIDEO_NAME}`, "--lang", "bn"], { createPipeline: llmPipeline().create });

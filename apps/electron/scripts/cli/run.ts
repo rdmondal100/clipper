@@ -5,8 +5,8 @@ import { join, resolve } from "node:path";
 import { LANGUAGES } from "@shared/languages";
 import type { LanguageCode } from "@shared/languages";
 import type { Project, StageName } from "@shared/schemas";
-import { createScrubbingLogger, createStructuredAI, createTranscriber, scrubSecrets } from "../../src/main/ai";
-import type { LlmProviderConfig, TranscriptionProviderConfig } from "../../src/main/ai";
+import { createReplayAI, createScrubbingLogger, createStructuredAI, createTranscriber, scrubSecrets } from "../../src/main/ai";
+import type { LlmProviderConfig, StructuredAI, TranscriptionProviderConfig } from "../../src/main/ai";
 import type { Bins } from "../../src/main/media";
 import { whisperModelPath } from "../../src/main/media/whisper";
 import { createPipeline } from "../../src/main/pipeline";
@@ -110,8 +110,9 @@ function llmKey(kind: LlmKind, env: CliDeps["env"]) {
   return kind === "ollama" ? undefined : env[LLM_KEY_ENV[kind]] || undefined;
 }
 
-// R4: an LLM, and its key for the cloud kinds, checked before a project folder exists
-function missingForLlm(choice: LlmChoice | undefined, env: CliDeps["env"]) {
+// R4: an LLM, and its key for the cloud kinds, checked before a project folder exists; a replay folder can stand in (R7)
+function missingForLlm(choice: LlmChoice | undefined, env: CliDeps["env"], replaying: boolean) {
+  if (!choice && replaying) return undefined;
   if (!choice) return "Finding clips needs an LLM: add --llm <kind:model>, e.g. --llm ollama:<model> (see --help).";
   if (choice.kind === "ollama" || choice.kind === "openai-compatible" || llmKey(choice.kind, env)) return undefined;
   return `Set ${LLM_KEY_ENV[choice.kind]} (in the environment or apps/electron/.env.local) to use ${choice.kind}.`;
@@ -184,12 +185,20 @@ async function runClip(args: ClipArgs, deps: CliDeps): Promise<number> {
   const transcription = transcriptionConfig(args, resolved.language);
   // a missing file leaves the list empty; captions then says which file to check
   const presets = await readPresets(join(deps.appDir, "resources", "presets.json"), log);
+  let ai: StructuredAI | undefined = args.llm ? createStructuredAI(llmConfig(args.llm), { key: llmKey(args.llm.kind, deps.env), log }) : undefined;
+  if (args.replayLlm !== undefined) {
+    try {
+      ai = await createReplayAI(resolve(deps.cwd, args.replayLlm), ai);
+    } catch (error) {
+      return badArgs(reporter, error instanceof Error ? error.message : String(error));
+    }
+  }
   const pipeline = (deps.createPipeline ?? createPipeline)({
     bins,
     fontsDir: join(deps.appDir, "resources", "fonts"),
     modelsDir,
     presets,
-    ai: args.llm ? createStructuredAI(llmConfig(args.llm), { key: llmKey(args.llm.kind, deps.env), log }) : undefined,
+    ai,
     transcriber: createTranscriber(transcription, { whisperCli: bins.whisperCli, modelsDir, key: deps.env.CLIPPER_TRANSCRIBE_KEY }),
     log,
   });
@@ -205,7 +214,7 @@ async function runClip(args: ClipArgs, deps: CliDeps): Promise<number> {
     if (problem) return badArgs(reporter, problem);
   }
   if (LLM_STAGES.some((stage) => reaches(pipeline.stages, args, stage))) {
-    const problem = missingForLlm(args.llm, deps.env);
+    const problem = missingForLlm(args.llm, deps.env, args.replayLlm !== undefined);
     if (problem) return badArgs(reporter, problem);
   }
 
@@ -219,9 +228,6 @@ async function runClip(args: ClipArgs, deps: CliDeps): Promise<number> {
     dir = made.paths.dir;
   }
   reporter.project({ id: project.id, dir, created: !("existing" in resolved) });
-  if (args.pending.length > 0) {
-    reporter.log.warn(`Ignored for now (the stages that use them aren't built yet): ${args.pending.join(", ")}`);
-  }
 
   const resume = resumeCommand(project.id, args);
   if (signal.aborted) {

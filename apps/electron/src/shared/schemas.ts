@@ -307,6 +307,23 @@ const KeyFileSchema = z.object({
   keys: z.record(z.string(), z.string().min(1)), // provider id → key
 });
 
+// SPEC-160 R7: --replay-llm <dir>/provider.json, the provider the responses were recorded from
+const LlmReplayProviderSchema = z.object({
+  schemaVersion: z.literal(1),
+  id: z.string().min(1),
+  model: z.string().min(1),
+  contextTokens: z.number().int().positive(),
+});
+
+// SPEC-160 R7: --replay-llm <dir>/<request hash>.json, one recorded answer (value checked against the request schema on replay)
+const LlmReplayEntrySchema = z.object({
+  schemaVersion: z.literal(1),
+  response: z.discriminatedUnion("ok", [
+    z.object({ ok: z.literal(true), value: z.unknown(), usage: z.object({ inputTokens: z.number().int().nonnegative(), outputTokens: z.number().int().nonnegative() }) }),
+    z.object({ ok: z.literal(false), kind: z.enum(["unreachable", "auth", "rate-limit", "context-overflow", "invalid-output", "other"]), message: z.string() }),
+  ]),
+});
+
 type Project = z.infer<typeof ProjectSchema>;
 type StageName = z.infer<typeof StageNameSchema>;
 type StageRecord = z.infer<typeof StageRecordSchema>;
@@ -339,6 +356,8 @@ export {
   ExportMetaSchema,
   FfprobeOutputSchema,
   KeyFileSchema,
+  LlmReplayEntrySchema,
+  LlmReplayProviderSchema,
   LanguageCodeSchema,
   LlmCandidateSchema,
   LlmProviderConfigSchema,
