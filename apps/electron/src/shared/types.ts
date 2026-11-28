@@ -1,6 +1,7 @@
 // shared by main, preload and renderer: every IPC channel and the data it carries (SPEC-130)
-import type { LanguageCode } from "./languages";
-import type { Clip, PresetId, Project, StageName } from "./schemas";
+import type { LanguageCode, WhisperModel } from "./languages";
+import type { Privacy } from "./providers";
+import type { AppSettings, Clip, CloudTranscriptionConfig, LlmProviderConfig, PresetId, Project, StageName, TranscriptionChoice } from "./schemas";
 
 type AppInfo = {
   version: string;
@@ -64,6 +65,42 @@ type ProjectDetail = ProjectSummary & {
   sourceMissing: boolean;
 };
 
+// SPEC-110 R6: all the renderer ever learns about a key
+type KeyStatus = { hasKey: boolean; last4?: string };
+
+// SPEC-110 R7: one check of Test connection
+type Check = { status: "pass" } | { status: "fail"; message: string } | { status: "skipped" };
+
+type ConnectionReport = {
+  reachable: Check;
+  structuredOutput: Check;
+  languages: Record<LanguageCode, Check>;
+  averageLatencyMs?: number; // over the calls that answered
+  outputTokensPerSecond?: number;
+};
+
+// SPEC-155: the settings as the renderer may see them — key status instead of keys
+type SettingsView = {
+  settings: AppSettings;
+  llmProviders: (LlmProviderConfig & { key: KeyStatus; privacy: Privacy })[];
+  transcriptionProviders: (CloudTranscriptionConfig & { key: KeyStatus })[];
+  transcriptionByLanguage: Record<LanguageCode, TranscriptionChoice>; // stored choice or the default
+  installedWhisperModels: WhisperModel[];
+  modelsDir: string;
+  projectsRoot: string; // the one in use (stored or default)
+  presets: { id: PresetId; label: string }[];
+};
+
+// SPEC-155 R8, R9
+type HardwareProfile = {
+  profile: "lite" | "balanced" | "power";
+  gpus: { name: string; vramGb?: number }[];
+  ramGb: number;
+  threads: number;
+  encoder?: string;
+  reasons: string[];
+};
+
 // renderer → main: each channel's request and response
 type EventPayloadMapping = {
   "app:get-info": { request: void; response: AppInfo };
@@ -85,6 +122,11 @@ type ClipperApi = {
 
 export type {
   AppInfo,
+  Check,
+  ConnectionReport,
+  HardwareProfile,
+  KeyStatus,
+  SettingsView,
   ClipperApi,
   ClipResult,
   EventPayloadMapping,

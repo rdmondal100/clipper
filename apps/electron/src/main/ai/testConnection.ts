@@ -1,17 +1,9 @@
 import { LANGUAGE_CODES, LANGUAGES } from "@shared/languages";
 import type { LanguageCode } from "@shared/languages";
 import { z } from "zod";
+import type { Check, ConnectionReport } from "@shared/types";
 import type { StructuredAI } from "./types";
 
-type Check = { status: "pass" } | { status: "fail"; message: string } | { status: "skipped" };
-
-type ConnectionReport = {
-  reachable: Check;
-  structuredOutput: Check;
-  languages: Record<LanguageCode, Check>;
-  averageLatencyMs?: number; // over the calls that answered
-  outputTokensPerSecond?: number;
-};
 
 type TestOptions = { signal: AbortSignal; now?: () => number };
 

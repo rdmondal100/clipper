@@ -137,6 +137,23 @@ names are shown in their own script with `lang` set.
 - [ ] Manual (SPEC-140 end-to-end check): add a provider and key in the Settings page, test the
       connection, pick transcription per language.
 
+## Implementation notes (M3)
+
+- Main side: `settings/store.ts` (R1–R6), `settings/view.ts` (`SettingsView`, installed models),
+  `settings/resolve.ts` (defaults, active LLM, transcription per language; shared with SPEC-120),
+  `settings/testProvider.ts` (R7), `hardware/profile.ts` (R9, pure), `hardware/detect.ts` (R8).
+  Schemas: `AppSettingsSchema`, `SettingsPatchSchema`, `TranscriptionChoiceSchema`,
+  `CloudTranscriptionConfigSchema`, `OutputDefaultsSchema` in `shared/schemas.ts`.
+  `ConnectionReport`/`Check` moved from `ai/testConnection.ts` to `shared/types.ts` (the settings
+  page shows them).
+- `SettingsView.transcriptionByLanguage` always has all three languages: the stored choice, or the
+  registry's model when nothing is stored, so the page shows what a job would really use.
+- GPU names: `app.getGPUInfo("basic")` already has `deviceString` on Windows (checked on the build
+  PC: "Intel(R) UHD Graphics 770"); "Microsoft Basic Render Driver" (vendor 0x1414) is skipped.
+  `nvidia-smi` runs only when an NVIDIA device (vendor 0x10DE) is present, with a 3 s timeout.
+- The encoder comes from SPEC-100's `chooseEncoder`, so the test encodes run once per app start
+  and are shared with rendering.
+
 ## Onboarding (M5, Draft)
 
 Hardware check → recommended profile → choose languages you create in (bn/en/hi, multi-select) →

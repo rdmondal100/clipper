@@ -337,6 +337,15 @@ const AppSettingsSchema = z.object({
   lastLanguage: LanguageCodeSchema.optional(),
 });
 
+// SPEC-155 R2: what settings:update accepts; a section replaces the stored one, null clears projectsRoot
+const SettingsPatchSchema = z.object({
+  projectsRoot: z.string().min(1).nullable().optional(),
+  llm: AppSettingsSchema.shape.llm.optional(),
+  transcription: AppSettingsSchema.shape.transcription.optional(),
+  defaults: OutputDefaultsSchema.optional(),
+  lastLanguage: LanguageCodeSchema.optional(),
+});
+
 // SPEC-110 R5: what keys.bin holds once decrypted
 const KeyFileSchema = z.object({
   schemaVersion: z.literal(1),
@@ -386,10 +395,12 @@ type CloudTranscriptionConfig = z.infer<typeof CloudTranscriptionConfigSchema>;
 type TranscriptionChoice = z.infer<typeof TranscriptionChoiceSchema>;
 type OutputDefaults = z.infer<typeof OutputDefaultsSchema>;
 type AppSettings = z.infer<typeof AppSettingsSchema>;
+type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
 type KeyFile = z.infer<typeof KeyFileSchema>;
 
 export {
   AppSettingsSchema,
+  SettingsPatchSchema,
   CloudTranscriptionConfigSchema,
   OutputDefaultsSchema,
   TranscriptionChoiceSchema,
@@ -428,6 +439,7 @@ export {
 };
 export type {
   AppSettings,
+  SettingsPatch,
   CloudTranscriptionConfig,
   OutputDefaults,
   TranscriptionChoice,
