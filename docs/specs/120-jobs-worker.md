@@ -182,29 +182,28 @@ and SPEC-140's end-to-end check.
 
 ## Implementation notes
 
-- Code:  (open, pragmas, migrations, ), ,
-   + , ,  (the state
-  machine), ,  (preflight + start message),  (the
-  worker's logic),  (Zod),  +  (glue),
-   (: power save blocker and notifications).   (defaults, active LLM, transcription per language) is shared with SPEC-155.
-- No new dependency:  (ADR-0008). Nothing in ,  or the queue
-  imports Electron, so it all runs under Vitest with  databases.
-- The  table has  next to  (the stage a failure happened in), so a
+- Code: `db/database.ts` (open, pragmas, migrations, `transaction`), `db/migrations.ts`,
+  `projects/repo.ts` + `projects/service.ts`, `jobs/repo.ts`, `jobs/queue.ts` (the state machine),
+  `jobs/preflight.ts`, `jobs/start.ts` (preflight + start message), `jobs/runJob.ts` (the worker's
+  logic), `jobs/protocol.ts` (Zod), `jobs/worker.ts` + `jobs/spawn.ts` (glue), `jobs/index.ts`
+  (`createAppJobs`: power save blocker and notifications). `settings/resolve.ts` (defaults, active
+  LLM, transcription per language) is shared with SPEC-155.
+- No new dependency: `node:sqlite` (ADR-0008). Nothing in `db/`, `projects/` or the queue imports
+  Electron, so it all runs under Vitest with `:memory:` databases.
+- The `jobs` table has `error_stage` next to `error` (the stage a failure happened in), so a
   failed job shows the stage without parsing the message.
-- Queue details:  re-reads the job after building the start message, so a cancel that
-  lands while preflight runs wins. A worker that answers  after a cancel or pause keeps
-   (the work is finished). The same warning text is stored once per job.
--  also sets a  flag: without it, the requeued job started again at once (a
-  test caught this).
-- The worker waits 200 ms after posting the result before , so the message isn't lost;
-  main also kills it once the result arrives.  buffers messages until the process has
-  spawned.
--  forwards only  lines as warnings: the runner logs a failure as  and the
-  result carries it, so forwarding errors would show it twice. Info/debug stay in the job log.
-- Messages in failed results and warnings are scrubbed of both keys (LLM and transcription) before
-  they leave the worker.
-- Preflight joins all problems into one failure message when a job is started anyway (the UI
-  shows them as a list before that, via ).
--  is about 2 MB (the AI SDKs are bundled into it); start-up per job is well under a
-  second on the build PC.
-
+- Queue details: `pump()` re-reads the job after building the start message, so a cancel that
+  lands while preflight runs wins. A worker that answers `done` after a cancel or pause keeps
+  `done` (the work is finished). The same warning text is stored once per job.
+- `pause()` also sets a `stopped` flag: without it, the requeued job started again at once (a test
+  caught this).
+- The worker waits 200 ms after posting the result before `process.exit`, so the message isn't
+  lost; main also kills it once the result arrives. `spawn.ts` buffers messages until the process
+  has spawned.
+- `runJob` forwards only `warn` lines as warnings: the runner logs a failure as `error` and the
+  result carries it, so forwarding errors would show it twice. Info and debug stay in the job log.
+- Failed-result messages and warnings are scrubbed of both keys (LLM and transcription) before they
+  leave the worker.
+- When a job is started despite preflight problems, they are joined into one failure message
+  (the UI lists them before that, via `job:preflight`).
+- `worker.js` is about 2 MB (the AI SDKs are bundled into it).
