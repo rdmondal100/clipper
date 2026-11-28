@@ -1,14 +1,14 @@
 import { copyFile, mkdir, rm } from "node:fs/promises";
 import { dirname, relative } from "node:path";
-import { ClipsSchema, ExportMetaSchema, ProbeSchema } from "@shared/schemas";
+import { ClipsSchema, ExportMetaSchema, ProbeSchema, ReframeSchema } from "@shared/schemas";
 import type { ExportMeta, Preset } from "@shared/schemas";
 import type { Bins } from "../../media";
 import { runFfmpeg } from "../../media";
-import { errorCode, readJsonFile, replaceFile, sourceFilePath, writeJsonAtomic } from "../project";
+import { errorCode, readJsonFile, replaceFile, sourceFilePath, writeJsonAtomic, writeTextAtomic } from "../project";
 import type { Stage, StageContext } from "../stage";
 import { chooseEncoder } from "./encoders";
 import type { Encoder } from "./encoders";
-import { renderArgs, thumbnailArgs } from "./ffmpegArgs";
+import { cropCommands, renderArgs, thumbnailArgs } from "./ffmpegArgs";
 import { renderKey, selectPresets } from "./presets";
 
 type RenderDeps = {
@@ -65,6 +65,14 @@ async function runRender(deps: RenderDeps, ctx: StageContext, clipId: string) {
   if (!encoder) throw new Error(MESSAGES.noEncoder);
 
   const durationSec = clip.end - clip.start;
+  // SPEC-080: the clip's layout; an M1 project (or a stale file for another source size) keeps the centre crop
+  let reframe = await readJsonFile(dir.reframe(clipId), ReframeSchema, log);
+  if (reframe && (reframe.sourceWidth !== probe.video.width || reframe.sourceHeight !== probe.video.height)) {
+    log.warn(`Reframe ${clipId} was made for another video size; using a centred crop. Run reframe again (--force reframe).`);
+    reframe = undefined;
+  }
+  const moving = reframe?.layout === "fill" && (reframe.crops[0]?.keyframes.length ?? 0) > 1 ? reframe.crops[0] : undefined;
+  if (moving) await writeTextAtomic(dir.reframeCmd(clipId), cropCommands(moving.keyframes, durationSec));
   await mkdir(dirname(dir.exportVideo(clipId, presets[0]?.id ?? "youtube-shorts")), { recursive: true }); // ffmpeg won't create it
   const rendered = new Map<string, string>(); // render key → file already encoded this run
   const outputs: string[] = [];
@@ -93,6 +101,8 @@ async function runRender(deps: RenderDeps, ctx: StageContext, clipId: string) {
         preset,
         encoder,
         out,
+        ...(reframe ? { reframe } : {}),
+        ...(moving ? { cropScript: dir.reframeCmd(clipId) } : {}),
       }), video, durationSec, (fraction) => ctx.progress((index + fraction) / presets.length));
       if (status !== "ok") throw new Error(status === "diskFull" ? MESSAGES.diskFull : MESSAGES.failed(clipId));
       rendered.set(key, video);
@@ -123,7 +133,7 @@ async function runRender(deps: RenderDeps, ctx: StageContext, clipId: string) {
 function createRenderStage(deps: RenderDeps): Stage {
   return {
     name: "render",
-    version: 1,
+    version: 2, // SPEC-080 layouts
     perClip: true,
     readsSource: true,
     settingsKey: (project) => ({ presets: selectPresets(project.settings.presets, deps.presets) }),

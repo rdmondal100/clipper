@@ -265,7 +265,7 @@ describe("runClip with stages", () => {
     const [id] = await projectFolders();
     const exports = join(appDir, ".projects", id ?? "", "exports");
     expect(result.out).toContain("[snap] 0%");
-    expect(result.out).toContain("[render c02] 100%");
+    expect(result.out, result.out.join(" | ")).toContain("[render c02] 100%");
     expect(result.text).toContain(`Exported:\n  ${join(exports, "c01_youtube-shorts.mp4")}\n  ${join(exports, "c02_youtube-shorts.mp4")}`);
     expect(result.text).not.toContain("c09"); // on disk, but no manifest record points at it
   });

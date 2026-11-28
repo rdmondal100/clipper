@@ -13,6 +13,7 @@ supersedes it; don't edit the old one's decision.
 | [0006](0006-ffmpeg-licensing.md) | FFmpeg build and licence | Open — decide before M5 |
 | 0007 | Default models per language | To be written in M1.5 (SPEC-180) |
 | [0008](0008-node-sqlite.md) | Built-in node:sqlite instead of better-sqlite3 + Drizzle | Accepted |
+| [0009](0009-face-detection-onnx-yunet.md) | Face detection with YuNet on onnxruntime-node, inside the pipeline | Accepted |
 
 Template:
 

@@ -7,6 +7,7 @@ const FONT_SIZE = 72;
 const OUTLINE = 6;
 const STYLE_NAME = "Caption";
 const BOTTOM_CENTER = 2; // numpad alignment
+const MIDDLE_CENTER = 5; // SPEC-080 split: on the seam between the two halves; MarginV is ignored
 const INDIC_EXTRA_SPACING = 0.15; // bn/hi matras need room above and below (Language notes)
 const WORD_JOINER = "⁠";
 
@@ -14,6 +15,7 @@ type AssOptions = {
   lang: LanguageCode;
   marginV: number; // caption safe bottom (SPEC-100 presets)
   marginSide: number;
+  position?: "bottom" | "seam"; // seam: SPEC-080 split layout, so captions never cover a face
 };
 
 type AssEvent = { start: number; end: number; style: string; lines: string[] };
@@ -46,10 +48,11 @@ function assTime(seconds: number) {
 // SPEC-090 M1: static two-line pages, white bold text with a black outline
 function writeAss(pages: Page[], options: AssOptions) {
   const { lang, marginV, marginSide } = options;
+  const alignment = options.position === "seam" ? MIDDLE_CENTER : BOTTOM_CENTER;
   const font = LANGUAGES[lang].captionFont.family;
   const spacer = spacerPx(lang);
   const separator = spacer > 0 ? `\\N${spacerLine(spacer)}\\N` : "\\N";
-  const style = [STYLE_NAME, font, FONT_SIZE, "&H00FFFFFF", "&H00FFFFFF", "&H00000000", "&H00000000", -1, 0, 0, 0, 100, 100, 0, 0, 1, OUTLINE, 0, BOTTOM_CENTER, marginSide, marginSide, marginV, 1];
+  const style = [STYLE_NAME, font, FONT_SIZE, "&H00FFFFFF", "&H00FFFFFF", "&H00000000", "&H00000000", -1, 0, 0, 0, 100, 100, 0, 0, 1, OUTLINE, 0, alignment, marginSide, marginSide, marginV, 1];
   const events = pages.map((page) =>
     `Dialogue: 0,${assTime(page.start)},${assTime(page.end)},${STYLE_NAME},,0,0,0,,${page.lines.map(escapeText).join(separator)}`);
 

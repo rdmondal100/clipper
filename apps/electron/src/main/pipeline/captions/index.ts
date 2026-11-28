@@ -1,4 +1,4 @@
-import { ClipsSchema, TranscriptSchema } from "@shared/schemas";
+import { ClipsSchema, ReframeSchema, TranscriptSchema } from "@shared/schemas";
 import type { Preset, Project } from "@shared/schemas";
 import { readJsonFile, writeTextAtomic } from "../project";
 import type { Stage, StageContext } from "../stage";
@@ -36,8 +36,11 @@ async function runCaptions(deps: CaptionsDeps, ctx: StageContext, clipId: string
 
   const duration = clip.end - clip.start;
   const pages = buildPages(clipWords(transcript.words, clip.start, clip.end), lang, duration);
-  log.debug(`Captions ${clipId}: ${pages.length} page(s)`);
-  await writeTextAtomic(dir.captions(clipId), writeAss(pages, { lang, ...captionMargins(project, deps.presets) }));
+  // SPEC-080: in a split the bottom half is a face, so the captions sit on the seam
+  const reframe = await readJsonFile(dir.reframe(clipId), ReframeSchema, log);
+  const position = reframe?.layout === "split" ? "seam" : "bottom";
+  log.debug(`Captions ${clipId}: ${pages.length} page(s), ${position}`);
+  await writeTextAtomic(dir.captions(clipId), writeAss(pages, { lang, ...captionMargins(project, deps.presets), position }));
   ctx.progress(1);
   return { outputs: [dir.captions(clipId)] };
 }
@@ -46,7 +49,7 @@ async function runCaptions(deps: CaptionsDeps, ctx: StageContext, clipId: string
 function createCaptionsStage(deps: CaptionsDeps): Stage {
   return {
     name: "captions",
-    version: 1,
+    version: 2, // SPEC-080 seam position
     perClip: true,
     readsSource: false,
     settingsKey: (project) => ({

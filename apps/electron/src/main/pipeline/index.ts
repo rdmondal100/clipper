@@ -1,11 +1,13 @@
 import type { Preset } from "@shared/schemas";
 import type { StructuredAI, Transcriber } from "../ai/types";
-import type { Bins } from "../media";
+import type { Bins, DetectFaces } from "../media";
+import { createFaceDetector } from "../media/faces";
 import { createCaptionsStage } from "./captions";
 import { createHighlightsStage } from "./highlights";
 import { createIngestStage } from "./ingest";
 import type { Logger } from "./log";
 import { createRunner } from "./runner";
+import { createReframeStage } from "./reframe";
 import { createRenderStage } from "./render";
 import { createSegmentStage } from "./segment";
 import { createSnapStage } from "./snap";
@@ -20,18 +22,21 @@ type PipelineDeps = {
   presets: Preset[];
   ai?: StructuredAI; // SPEC-110, required from SPEC-060 on
   transcriber: Transcriber; // SPEC-040, built from settings with createTranscriber (SPEC-110)
+  faceModel?: string; // SPEC-080: YuNet model path; absent → centred crops
+  detectFaces?: DetectFaces; // tests inject a fake; otherwise built from faceModel
   log: Logger;
 };
 
-// add each stage here when its spec is Done, in STAGE_ORDER:
-// createReframeStage (M2, before captions)
+// every stage, in STAGE_ORDER
 function buildStages(deps: PipelineDeps): Stage[] {
+  const detectFaces = deps.detectFaces ?? (deps.faceModel ? createFaceDetector({ ffmpeg: deps.bins.ffmpeg, modelPath: deps.faceModel }) : undefined);
   return [
     createIngestStage({ bins: deps.bins }),
     createTranscribeStage({ transcriber: deps.transcriber }),
     createSegmentStage(),
     createHighlightsStage({ ai: deps.ai }),
     createSnapStage(),
+    createReframeStage({ ...(detectFaces ? { detectFaces } : {}), ...(deps.faceModel ? { modelPath: deps.faceModel } : {}) }),
     createCaptionsStage({ presets: deps.presets }),
     createRenderStage({ bins: deps.bins, fontsDir: deps.fontsDir, presets: deps.presets }),
   ];

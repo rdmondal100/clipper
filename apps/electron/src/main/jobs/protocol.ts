@@ -12,6 +12,7 @@ const StartMessageSchema = z.object({
   bins: BinsSchema,
   fontsDir: z.string(),
   modelsDir: z.string(),
+  faceModel: z.string().optional(), // SPEC-080
   presets: z.array(PresetSchema),
   llm: z.object({ config: LlmProviderConfigSchema, key: z.string().optional() }).optional(),
   transcription: z.object({ config: TranscriptionProviderConfigSchema, key: z.string().optional() }),

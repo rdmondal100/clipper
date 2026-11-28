@@ -20,6 +20,7 @@ function projectPaths(dir: string) {
     clips: join(dir, "stages", "clips.json"),
     faces: (clipId: string) => join(dir, "stages", "faces", `${clipId}.json`),
     reframe: (clipId: string) => join(dir, "stages", "reframe", `${clipId}.json`),
+    reframeCmd: (clipId: string) => join(dir, "stages", "reframe", `${clipId}.cmd`), // SPEC-080 R9, written by render
     captions: (clipId: string) => join(dir, "stages", "captions", `${clipId}.ass`),
     exportVideo: (clipId: string, presetId: string) => join(dir, "exports", `${clipId}_${presetId}.mp4`),
     exportThumb: (clipId: string, presetId: string) => join(dir, "exports", `${clipId}_${presetId}.jpg`),

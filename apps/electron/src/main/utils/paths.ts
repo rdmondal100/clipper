@@ -43,6 +43,11 @@ function fontsDir() {
   return join(resourcesDir(), "fonts");
 }
 
+// SPEC-080 / ADR-0009: the face model ships with the app
+function faceModelPath() {
+  return join(resourcesDir(), "face", "face_detection_yunet_2023mar.onnx");
+}
+
 function presetsPath() {
   return join(resourcesDir(), "presets.json");
 }
@@ -70,6 +75,7 @@ export {
   binDir,
   databasePath,
   defaultProjectsRoot,
+  faceModelPath,
   fontsDir,
   iconPath,
   keysFilePath,

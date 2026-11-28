@@ -200,6 +200,7 @@ async function runClip(args: ClipArgs, deps: CliDeps): Promise<number> {
     presets,
     ai,
     transcriber: createTranscriber(transcription, { whisperCli: bins.whisperCli, modelsDir, key: deps.env.CLIPPER_TRANSCRIBE_KEY }),
+    faceModel: join(deps.appDir, "resources", "face", "face_detection_yunet_2023mar.onnx"), // SPEC-080
     log,
   });
 

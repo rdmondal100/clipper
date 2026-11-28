@@ -1,7 +1,8 @@
 // thin, typed wrappers around the command-line tools, used by pipeline stages (no Electron here):
 //   process.ts              spawn with cancel (signal) and streamed stdout
 //   ffmpeg.ts / ffprobe.ts  SPEC-030, SPEC-100  (progress via -progress pipe:1, cancel via signal)
-//   whisper.ts              SPEC-040 (not built yet)
+//   whisper.ts              SPEC-040
+//   faces.ts                SPEC-080 (YuNet on onnxruntime-node, ADR-0009)
 //   ytdlp.ts                SPEC-190 (not built yet)
 
 type Bins = {
@@ -11,6 +12,8 @@ type Bins = {
   ytDlp: string;
 };
 
+export { createFaceDetector, FaceModelError } from "./faces";
+export type { DetectFaces, DetectRequest, FaceBox, FaceSample } from "./faces";
 export { createProgressReader, isDiskFull, runFfmpeg } from "./ffmpeg";
 export type { FfmpegOptions, FfmpegResult } from "./ffmpeg";
 export { parseFrameRate, parseProbe, probeMedia } from "./ffprobe";

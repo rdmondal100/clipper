@@ -12,6 +12,7 @@ type StartDeps = {
   bins: Bins;
   fontsDir: string;
   modelsDir: string;
+  faceModel?: string; // SPEC-080
   presets: () => Promise<Preset[]>;
   exists: (path: string) => boolean;
 };
@@ -43,6 +44,7 @@ async function buildStartMessage(job: Job, project: ProjectRow, deps: StartDeps)
       bins: deps.bins,
       fontsDir: deps.fontsDir,
       modelsDir: deps.modelsDir,
+      ...(deps.faceModel ? { faceModel: deps.faceModel } : {}),
       presets: await deps.presets(),
       ...(llm ? { llm: { config: llm, ...(llmKey ? { key: llmKey } : {}) } } : {}),
       transcription: { config: transcription, ...(transcriptionKey ? { key: transcriptionKey } : {}) },

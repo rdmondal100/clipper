@@ -246,6 +246,34 @@ const ClipsSchema = z.object({
   clips: z.array(ClipSchema),
 });
 
+// SPEC-080: stages/faces/<clipId>.json, raw detections; reused while model and clip range match
+const FaceBoxSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number(), score: z.number() });
+
+const FacesFileSchema = z.object({
+  schemaVersion: z.literal(1),
+  model: z.string(),
+  start: z.number().nonnegative(),
+  end: z.number().nonnegative(),
+  fps: z.number().positive(),
+  samples: z.array(z.object({ t: z.number().nonnegative(), faces: z.array(FaceBoxSchema) })),
+});
+
+// SPEC-080: stages/reframe/<clipId>.json; x is the crop's left edge in source pixels
+const ReframeSchema = z.object({
+  schemaVersion: z.literal(1),
+  layout: z.enum(["fill", "split", "fit-blur"]),
+  sourceWidth: z.number().int().positive(),
+  sourceHeight: z.number().int().positive(),
+  crops: z.array(
+    z.object({
+      width: z.number().int().positive(),
+      height: z.number().int().positive(),
+      y: z.number().int().nonnegative(),
+      keyframes: z.array(z.object({ t: z.number().nonnegative(), x: z.number().int().nonnegative(), cut: z.literal(true).optional() })).min(1),
+    }),
+  ),
+});
+
 // SPEC-100: exports/<clipId>.meta.json, the human text that the ASCII file names leave out (R6)
 const ExportMetaSchema = z.object({
   schemaVersion: z.literal(1),
@@ -415,6 +443,8 @@ type Candidate = z.infer<typeof CandidateSchema>;
 type Candidates = z.infer<typeof CandidatesSchema>;
 type Clip = z.infer<typeof ClipSchema>;
 type ExportMeta = z.infer<typeof ExportMetaSchema>;
+type FacesFile = z.infer<typeof FacesFileSchema>;
+type Reframe = z.infer<typeof ReframeSchema>;
 type Preset = z.infer<typeof PresetSchema>;
 type PresetId = z.infer<typeof PresetIdSchema>;
 type LlmProviderConfig = z.infer<typeof LlmProviderConfigSchema>;
@@ -443,6 +473,8 @@ export {
   EvalMatrixSchema,
   EvalRatingKeySchema,
   ExportMetaSchema,
+  FaceBoxSchema,
+  FacesFileSchema,
   FfprobeOutputSchema,
   KeyFileSchema,
   LlmReplayEntrySchema,
@@ -460,6 +492,7 @@ export {
   ProbeSchema,
   ProjectSchema,
   RankResponseSchema,
+  ReframeSchema,
   RubricSchema,
   SegmentSchema,
   SegmentsSchema,
@@ -483,6 +516,7 @@ export type {
   EvalClipRuns,
   EvalRatingKey,
   ExportMeta,
+  FacesFile,
   FfprobeOutput,
   KeyFile,
   LlmCandidate,
@@ -493,6 +527,7 @@ export type {
   PresetId,
   Probe,
   Project,
+  Reframe,
   Segment,
   Segments,
   StageName,

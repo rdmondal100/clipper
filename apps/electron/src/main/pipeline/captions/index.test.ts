@@ -78,6 +78,16 @@ describe("captions stage", () => {
     expect((await readManifest(paths, silentLogger)).clips.c01?.captions?.outputs).toEqual(["stages/captions/c01.ass"]);
   });
 
+  it("puts captions on the seam for a split clip and at the bottom otherwise (SPEC-080)", async () => {
+    const paths = await projectWith(["youtube-shorts"]);
+    const crop = { width: 960, height: 852, y: 0, keyframes: [{ t: 0, x: 0 }] };
+    await writeJsonAtomic(paths.reframe("c01"), { schemaVersion: 1, layout: "split", sourceWidth: 1920, sourceHeight: 1080, crops: [crop, { ...crop, keyframes: [{ t: 0, x: 960 }] }] });
+    await writeJsonAtomic(paths.reframe("c02"), { schemaVersion: 1, layout: "fit-blur", sourceWidth: 1920, sourceHeight: 1080, crops: [] });
+    expect((await captions(paths)).ok).toBe(true);
+    expect(parseAss(await readFile(paths.captions("c01"), "utf8")).styles[0]?.alignment).toBe(5);
+    expect(parseAss(await readFile(paths.captions("c02"), "utf8")).styles[0]?.alignment).toBe(2);
+  });
+
   it("fails with a clear message when the transcript is missing", async () => {
     const paths = await projectWith(["youtube-shorts"], { transcript: false });
     const result = await captions(paths);

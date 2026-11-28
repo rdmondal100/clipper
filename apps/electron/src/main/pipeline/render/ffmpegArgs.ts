@@ -1,4 +1,5 @@
-import type { Preset } from "@shared/schemas";
+import type { Preset, Reframe } from "@shared/schemas";
+import { xAt } from "../reframe/path";
 import { encoderArgs } from "./encoders";
 import type { Encoder } from "./encoders";
 
@@ -16,6 +17,8 @@ type RenderArgsInput = {
   preset: Preset;
   encoder: Encoder;
   out: string; // the .tmp name; render renames it when ffmpeg succeeds
+  reframe?: Reframe; // SPEC-080; absent: the M1 centre crop
+  cropScript?: string; // SPEC-080 R9: sendcmd file for a moving fill crop
 };
 
 const AUDIO_RATE = 48000;
@@ -44,12 +47,48 @@ function seconds(value: number) {
   return value.toFixed(3);
 }
 
-// R3: crop → scale → captions → frame rate cap; the cap only applies when the source is faster
+// SPEC-080 R9: one "crop x" command per change, 30 steps a second, piecewise-linear between keyframes
+function cropCommands(keyframes: Reframe["crops"][number]["keyframes"], durationSec: number) {
+  const lines: string[] = [];
+  let last: number | undefined;
+  for (let step = 0; step <= Math.ceil(durationSec * 30); step += 1) {
+    const t = step / 30;
+    const x = xAt(keyframes, t);
+    if (x !== last) lines.push(`${t.toFixed(3)} crop x ${x};`);
+    last = x;
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+// SPEC-080 R9: the layout part of the filtergraph, ending at the preset size
+function layoutFilter(input: RenderArgsInput) {
+  const { preset, reframe } = input;
+  const scale = (width: number, height: number) => `scale=${width}:${height}:flags=lanczos`;
+  const [first, second] = reframe?.crops ?? [];
+  if (reframe?.layout === "split" && first && second) {
+    const crop = (item: typeof first) => `crop=${item.width}:${item.height}:${item.keyframes[0]?.x ?? 0}:${item.y}`;
+    const half = preset.height / 2;
+    return `split=2[top][bottom];[top]${crop(first)},${scale(preset.width, half)}[t];[bottom]${crop(second)},${scale(preset.width, half)}[b];[t][b]vstack`;
+  }
+  if (reframe?.layout === "fit-blur") {
+    return (
+      `split=2[bg][fg];[bg]scale=${preset.width}:${preset.height}:force_original_aspect_ratio=increase,crop=${preset.width}:${preset.height},` +
+      `gblur=sigma=30,eq=brightness=-0.08[blur];[fg]scale=${preset.width}:-2:flags=lanczos[front];[blur][front]overlay=(W-w)/2:(H-h)/2`
+    );
+  }
+  if (reframe?.layout === "fill" && first) {
+    const crop = `crop=${first.width}:${first.height}:${first.keyframes[0]?.x ?? 0}:${first.y}`;
+    const moving = first.keyframes.length > 1 && input.cropScript;
+    return [...(moving ? [`sendcmd=f=${filterPath(input.cropScript ?? "")}`] : []), crop, scale(preset.width, preset.height)].join(",");
+  }
+  return `${centerCrop(input.width, input.height)},${scale(preset.width, preset.height)}`;
+}
+
+// R3: layout (crop or SPEC-080 layout) → captions → frame rate cap; the cap only applies when the source is faster
 function videoFilter(input: RenderArgsInput) {
   const { preset } = input;
   const filters = [
-    centerCrop(input.width, input.height),
-    `scale=${preset.width}:${preset.height}:flags=lanczos`,
+    layoutFilter(input),
     "setsar=1",
     `subtitles=filename=${filterPath(input.assPath)}:fontsdir=${filterPath(input.fontsDir)}`,
   ];
@@ -79,5 +118,5 @@ function thumbnailArgs(video: string, out: string): string[] {
   return ["-ss", "0.5", "-i", video, "-frames:v", "1", "-q:v", "3", "-f", "image2", out];
 }
 
-export { centerCrop, filterPath, renderArgs, thumbnailArgs };
+export { centerCrop, cropCommands, filterPath, layoutFilter, renderArgs, thumbnailArgs };
 export type { RenderArgsInput };

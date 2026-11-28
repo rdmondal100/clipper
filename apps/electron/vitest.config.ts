@@ -7,5 +7,7 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
     environment: "node",
+    // integration tests (ffmpeg renders, face detection, whisper) share the CPU with everything else
+    testTimeout: 30_000,
   },
 });
