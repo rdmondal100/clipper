@@ -3,18 +3,13 @@
     { "args": ["--whisper-model", "small"] },
     { "args": ["--whisper-model", "medium"] },
     { "args": ["--whisper-model", "large-v3-turbo"] },
-    { "args": ["--whisper-model", "large-v3-turbo"], "prompt": false },
-    { "args": ["--whisper-model", "large-v3"] },
-    { "args": ["--transcriber", "openai-compatible-transcription", "--transcribe-model", "whisper-large-v3"], "label": "groq whisper-large-v3" },
-    { "args": ["--transcriber", "openai-compatible-transcription", "--transcribe-model", "whisper-large-v3-turbo"], "label": "groq whisper-large-v3-turbo" }
+    { "args": ["--whisper-model", "large-v3-turbo"], "prompt": false }
   ],
   "clipTranscriber": { "args": ["--whisper-model", "large-v3-turbo"] },
   "clipArgs": ["--clips", "5"],
   "llms": [
     { "args": ["--llm", "ollama:qwen3:8b"] },
     { "args": ["--llm", "ollama:llama3.1:8b"] },
-    { "args": ["--llm", "ollama:gemma3:12b"] },
-    { "args": ["--llm", "anthropic:claude-haiku-5-5"] },
-    { "args": ["--llm", "anthropic:claude-sonnet-5-5"] }
+    { "args": ["--llm", "ollama:gemma3:12b"] }
   ]
 }

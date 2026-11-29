@@ -1,7 +1,7 @@
 // SPEC-180: what to evaluate (fixtures/eval/matrix.json) and which fixture videos exist.
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { LANGUAGE_CODES } from "@shared/languages";
+import { isLanguageCode, LANGUAGE_CODES } from "@shared/languages";
 import type { LanguageCode } from "@shared/languages";
 import { EvalMatrixSchema } from "@shared/schemas";
 import type { EvalMatrixEntrySchema } from "@shared/schemas";
@@ -61,10 +61,10 @@ async function isFile(path: string) {
 }
 
 // fixtures/<lang>/<name>.mp4 (+ <name>.reference.txt); absent ones are listed so the report says so
-async function findFixtures(fixturesDir: string) {
+async function findFixtures(fixturesDir: string, languages: readonly LanguageCode[] = LANGUAGE_CODES) {
   const found: Fixture[] = [];
   const missing: string[] = [];
-  for (const language of LANGUAGE_CODES) {
+  for (const language of languages) {
     for (const name of EVAL_FIXTURES) {
       const video = join(fixturesDir, language, `${name}.mp4`);
       if (!(await isFile(video))) {
@@ -78,5 +78,19 @@ async function findFixtures(fixturesDir: string) {
   return { found, missing };
 }
 
-export { EVAL_FIXTURES, findFixtures, parseMatrix };
+// --lang en or --lang en,hi: run the eval one language at a time
+function parseLanguages(value: string | undefined): LanguageCode[] {
+  if (value === undefined) return [...LANGUAGE_CODES];
+  const codes = value.split(",").map((code) => code.trim());
+  const wrong = codes.find((code) => !isLanguageCode(code));
+  if (wrong !== undefined) throw new Error(`--lang: "${wrong}" is not one of ${LANGUAGE_CODES.join(", ")}.`);
+  return LANGUAGE_CODES.filter((code) => codes.includes(code));
+}
+
+// a subset writes its own results files, so an en-only run never overwrites the full table
+function resultsSuffix(languages: readonly LanguageCode[]) {
+  return languages.length === LANGUAGE_CODES.length ? "" : `-${languages.join("-")}`;
+}
+
+export { EVAL_FIXTURES, findFixtures, parseLanguages, parseMatrix, resultsSuffix };
 export type { Fixture, Matrix, MatrixEntry };

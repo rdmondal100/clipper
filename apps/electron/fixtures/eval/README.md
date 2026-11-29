@@ -9,6 +9,7 @@
 npm run eval:transcripts -- --note "RTX 3060 12 GB"   # WER/CER + RTF per fixture × transcriber
 npm run eval:clips                                    # clips per fixture × LLM + blind rating sheets
 npm run eval:clips -- --score                         # after the raters filled their sheets
+npm run eval:transcripts -- --lang en                 # one language; writes transcripts-en.{json,md}
 ```
 
 Fixture videos and `<name>.reference.txt` files live in `fixtures/<lang>/` (see `../README.md`).

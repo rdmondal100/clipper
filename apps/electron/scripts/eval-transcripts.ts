@@ -1,12 +1,12 @@
 // SPEC-180: transcription accuracy (WER/CER) and speed (RTF) for every fixture × matrix transcriber.
-//   npm run eval:transcripts -- [--matrix <file>] [--note "RTX 3060 12 GB"]
+//   npm run eval:transcripts -- [--matrix <file>] [--lang en[,hi]] [--note "RTX 3060 12 GB"]
 // The work lives in scripts/eval/ (tested); this file only touches the process.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { cpus, totalmem } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { parseMatrix, findFixtures } from "./eval/matrix";
+import { findFixtures, parseLanguages, parseMatrix, resultsSuffix } from "./eval/matrix";
 import { transcriptTable } from "./eval/report";
 import { runTranscriptEval } from "./eval/runTranscripts";
 
@@ -15,7 +15,9 @@ const evalDir = join(appDir, "fixtures", "eval");
 const envFile = join(appDir, ".env.local");
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
-const { values } = parseArgs({ options: { matrix: { type: "string" }, note: { type: "string" } } });
+const { values } = parseArgs({ options: { matrix: { type: "string" }, note: { type: "string" }, lang: { type: "string" } } });
+const languages = parseLanguages(values.lang);
+const suffix = resultsSuffix(languages);
 const matrixPath = resolve(process.env.INIT_CWD || process.cwd(), values.matrix ?? join(evalDir, "matrix.json"));
 
 const log = {
@@ -34,7 +36,7 @@ process.once("SIGINT", () => {
 async function main() {
   const matrix = parseMatrix(JSON.parse(await readFile(matrixPath, "utf8")));
   if (matrix.transcribers.length === 0) throw new Error(`No transcribers in ${matrixPath}.`);
-  const { found, missing } = await findFixtures(join(appDir, "fixtures"));
+  const { found, missing } = await findFixtures(join(appDir, "fixtures"), languages);
   if (missing.length > 0) log.warn(`Skipping missing fixtures: ${missing.join(", ")}`);
   if (found.length === 0) throw new Error("No fixture videos found. See fixtures/README.md.");
 
@@ -51,10 +53,10 @@ async function main() {
   const resultsDir = join(evalDir, "results");
   await mkdir(resultsDir, { recursive: true });
   const date = new Date().toISOString();
-  await writeFile(join(resultsDir, "transcripts.json"), `${JSON.stringify({ schemaVersion: 1, date, machine, results }, null, 2)}\n`, "utf8");
+  await writeFile(join(resultsDir, `transcripts${suffix}.json`), `${JSON.stringify({ schemaVersion: 1, date, machine, results }, null, 2)}\n`, "utf8");
   const table = transcriptTable(results);
-  await writeFile(join(resultsDir, "transcripts.md"), `Measured ${date.slice(0, 10)} on ${machine}.\n\n${table}\n`, "utf8");
-  console.log(`\n${table}\n\nWritten to ${join(resultsDir, "transcripts.md")}`);
+  await writeFile(join(resultsDir, `transcripts${suffix}.md`), `Measured ${date.slice(0, 10)} on ${machine}.\n\n${table}\n`, "utf8");
+  console.log(`\n${table}\n\nWritten to ${join(resultsDir, `transcripts${suffix}.md`)}`);
   return controller.signal.aborted ? 130 : 0;
 }
 

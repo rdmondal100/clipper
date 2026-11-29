@@ -1,6 +1,6 @@
 // SPEC-180: clips from every matrix LLM for every fixture, blind rating sheets, and their scores.
-//   npm run eval:clips -- [--matrix <file>] [--fresh]    make clips and empty rating sheets
-//   npm run eval:clips -- --score                        score the filled sheets
+//   npm run eval:clips -- [--matrix <file>] [--lang en[,hi]] [--fresh]    make clips and empty rating sheets
+//   npm run eval:clips -- --score [--lang en[,hi]]                        score the filled sheets
 // The work lives in scripts/eval/ (tested); this file only touches the process.
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
@@ -13,7 +13,7 @@ import { createScrubbingLogger, createStructuredAI, testConnection } from "../sr
 import { readJsonFile } from "../src/main/pipeline/project";
 import { parseClipArgs } from "./cli/args";
 import { llmConfig, llmKey } from "./cli/run";
-import { findFixtures, parseMatrix } from "./eval/matrix";
+import { findFixtures, parseLanguages, parseMatrix, resultsSuffix } from "./eval/matrix";
 import type { MatrixEntry } from "./eval/matrix";
 import { seededRandom, scoreRatings } from "./eval/ratings";
 import { clipTable } from "./eval/report";
@@ -25,15 +25,19 @@ const evalDir = join(appDir, "fixtures", "eval");
 const runsDir = join(evalDir, "runs");
 const ratingsDir = join(runsDir, "ratings");
 const resultsDir = join(evalDir, "results");
+const { values } = parseArgs({
+  options: { matrix: { type: "string" }, score: { type: "boolean", default: false }, fresh: { type: "boolean", default: false }, lang: { type: "string" } },
+});
+const languages = parseLanguages(values.lang);
+const suffix = resultsSuffix(languages);
 const files = {
-  runs: join(resultsDir, "clips.json"),
-  key: join(resultsDir, "ratings-key.json"),
-  table: join(resultsDir, "clips.md"),
+  runs: join(resultsDir, `clips${suffix}.json`),
+  key: join(resultsDir, `ratings-key${suffix}.json`),
+  table: join(resultsDir, `clips${suffix}.md`),
 };
 const envFile = join(appDir, ".env.local");
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
-const { values } = parseArgs({ options: { matrix: { type: "string" }, score: { type: "boolean", default: false }, fresh: { type: "boolean", default: false } } });
 const matrixPath = resolve(process.env.INIT_CWD || process.cwd(), values.matrix ?? join(evalDir, "matrix.json"));
 
 const SECRET_ENV = ["CLIPPER_ANTHROPIC_KEY", "CLIPPER_OPENAI_KEY", "CLIPPER_GOOGLE_KEY", "CLIPPER_OPENAI_COMPAT_KEY", "CLIPPER_TRANSCRIBE_KEY"];
@@ -68,7 +72,7 @@ async function makeClips() {
   const matrix = parseMatrix(JSON.parse(await readFile(matrixPath, "utf8")));
   if (matrix.llms.length === 0) throw new Error(`No LLMs in ${matrixPath}.`);
   await assertNoRatings(ratingsDir, { fresh: values.fresh });
-  const { found, missing } = await findFixtures(join(appDir, "fixtures"));
+  const { found, missing } = await findFixtures(join(appDir, "fixtures"), languages);
   if (missing.length > 0) log.warn(`Skipping missing fixtures: ${missing.join(", ")}`);
   if (found.length === 0) throw new Error("No fixture videos found. See fixtures/README.md.");
 
@@ -90,7 +94,7 @@ async function score() {
   const runs = await readJsonFile(files.runs, EvalClipRunsSchema, log);
   if (!key || !runs) throw new Error(`Run "npm run eval:clips" first: ${files.key} or ${files.runs} is missing or damaged.`);
   const sheets: Array<{ name: string; text: string }> = [];
-  for (const language of LANGUAGE_CODES) {
+  for (const language of languages) {
     const names = (await readdir(join(ratingsDir, language)).catch(() => [])).filter((name) => RATING_FILE.test(name));
     for (const name of names) sheets.push({ name: `${language}/${name}`, text: await readFile(join(ratingsDir, language, name), "utf8") });
   }

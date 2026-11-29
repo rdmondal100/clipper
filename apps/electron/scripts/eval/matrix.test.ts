@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { EVAL_FIXTURES, findFixtures, parseMatrix } from "./matrix";
+import { EVAL_FIXTURES, findFixtures, parseLanguages, parseMatrix, resultsSuffix } from "./matrix";
 
 describe("parseMatrix", () => {
   it("labels entries and keeps the CLI options", () => {
@@ -68,5 +68,41 @@ describe("findFixtures", () => {
     ]);
     expect(missing).toHaveLength(3 * EVAL_FIXTURES.length - 2);
     expect(missing).toContain("en/monologue.mp4");
+  });
+
+  it("looks only in the chosen languages", async () => {
+    await mkdir(join(dir, "bn"));
+    await mkdir(join(dir, "en"));
+    await writeFile(join(dir, "bn", "monologue.mp4"), "");
+    await writeFile(join(dir, "en", "monologue.mp4"), "");
+
+    const { found, missing } = await findFixtures(dir, ["en"]);
+    expect(found.map((fixture) => `${fixture.language}/${fixture.name}`)).toEqual(["en/monologue"]);
+    expect(missing).toHaveLength(EVAL_FIXTURES.length - 1);
+    expect(missing.every((name) => name.startsWith("en/"))).toBe(true);
+  });
+});
+
+describe("parseLanguages", () => {
+  it("defaults to all three languages", () => {
+    expect(parseLanguages(undefined)).toEqual(["bn", "en", "hi"]);
+  });
+
+  it("takes one or a comma list in registry order, without repeats", () => {
+    expect(parseLanguages("en")).toEqual(["en"]);
+    expect(parseLanguages("hi, en,hi")).toEqual(["en", "hi"]);
+  });
+
+  it("rejects an unknown code", () => {
+    expect(() => parseLanguages("en,fr")).toThrow(/fr/);
+    expect(() => parseLanguages("")).toThrow();
+  });
+});
+
+describe("resultsSuffix", () => {
+  it("is empty for all languages and names a subset otherwise", () => {
+    expect(resultsSuffix(["bn", "en", "hi"])).toBe("");
+    expect(resultsSuffix(["en"])).toBe("-en");
+    expect(resultsSuffix(["en", "hi"])).toBe("-en-hi");
   });
 });

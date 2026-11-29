@@ -160,6 +160,13 @@ The scripts drive the same pipeline as `npm run clip` (SPEC-160), so what is mea
 - **VAD on vs off is not measured yet.** whisper-cli's VAD needs a separate VAD model and a flag that
   SPEC-040 doesn't pass. Adding it is a SPEC-040 change. After that, the matrix can get a VAD entry.
 - Fixture videos must be at least 60 s long (SPEC-030's ingest minimum).
+- **Matrix cut to what runs free on the build PC (2026-11-29).** whisper `large-v3` was dropped
+  (too slow on the CPU-only PC; `large-v3-turbo` stands in), and so were the cloud entries (Groq
+  transcription, Claude Haiku/Sonnet): there's no API key and no budget for paid runs. The results
+  only compare local models. Add the cloud rows back to `fixtures/eval/matrix.json` once a key exists.
+- **`--lang en[,hi]`** on both eval scripts runs one language at a time (owner: English first). A
+  subset writes its own results files (`transcripts-en.md`, `clips-en.json`, `ratings-key-en.json`
+  …), so it never overwrites the full table; a run without `--lang` writes the unsuffixed files.
 - Smoke test (deleted afterwards, not committed): a 76 s English clip made with Windows TTS, run
   through whisper `base`. It scored 5.9% WER with `whisperPrompt` and 0.5% without it, both at RTF
   0.06. With the prompt, whisper dropped one sentence. Watch for this in the real runs.
