@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, RefreshCw, RotateCcw } from "lucide-react";
+import { FACECAM_CHOICES } from "@shared/facecam";
 import { LANGUAGES } from "@shared/languages";
 import type { ClipDetail, ClipPatch, SettingsView } from "@shared/types";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,8 @@ function Inspector({ clip, styles, onPatch, onReset, onRerender, onExport, expor
   }
 
   const split = clip.layout === "split" && clip.reframe && clip.reframe.layout !== "split";
+  // SPEC-085 R10: for gaming projects, or a clip already showing a webcam or gameplay layout
+  const showFacecam = clip.gaming || clip.facecamPlacement !== "project" || clip.reframe?.layout === "facecam" || clip.reframe?.layout === "gameplay";
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="flex flex-col gap-2">
@@ -81,6 +84,25 @@ function Inspector({ clip, styles, onPatch, onReset, onRerender, onExport, expor
         </ToggleGroup>
         {split ? <p className="text-xs text-muted-foreground">{strings.review.splitFallback}</p> : null}
       </div>
+
+      {showFacecam ? (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="clip-facecam">{strings.facecam.title}</Label>
+          <Select value={clip.facecamPlacement} onValueChange={(value) => onPatch({ facecamPlacement: value as ClipDetail["facecamPlacement"] })}>
+            <SelectTrigger id="clip-facecam" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="project">{strings.facecam.projectDefault}</SelectItem>
+              {FACECAM_CHOICES.map((choice) => (
+                <SelectItem key={choice} value={choice}>
+                  {strings.facecam.placements[choice]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
 
       <div className="flex min-h-0 flex-1 flex-col gap-2">
         <div>

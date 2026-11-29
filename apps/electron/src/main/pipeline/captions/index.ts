@@ -1,3 +1,4 @@
+import { captionAnchor } from "@shared/facecam";
 import { ClipsSchema, ReframeSchema, TranscriptSchema } from "@shared/schemas";
 import type { CaptionStylesFile, Preset, Project } from "@shared/schemas";
 import { applyEdits, readEdits, readJsonFile, writeTextAtomic } from "../project";
@@ -41,16 +42,17 @@ async function runCaptions(deps: CaptionsDeps, ctx: StageContext, clipId: string
   // R1 / SPEC-150 R3: edited caption words (already on clip time) replace the transcript's
   const words = clip.edits?.words ?? clipWords(transcript.words, clip.start, clip.end);
   const pages = buildPages(words, lang, duration);
-  // SPEC-080: in a split the bottom half is a face, so the captions sit on the seam
+  // SPEC-080 / SPEC-085 R7: captions keep off the split's faces and the webcam panel or bubble
   const reframe = await readJsonFile(dir.reframe(clipId), ReframeSchema, log);
-  const position = reframe?.layout === "split" ? "seam" : reframe?.layout === "facecam" ? "below-facecam" : "bottom";
+  const margins = captionMargins(project, deps.presets);
+  const position = captionAnchor(reframe?.layout, reframe?.placement, { width: 1080, height: 1920, safeBottom: margins.marginV });
   // R9: an unknown style id (e.g. a preset removed from the file) warns once and uses the default
   const chosen = clip.edits?.captionStyle ?? project.settings.captionStyle; // SPEC-150: a per-clip style wins
   const { style, known } = resolveCaptionStyle(deps.captionStyles ?? BUILT_IN_CAPTION_STYLES, chosen);
   if (!known && !state.warned) log.warn(MESSAGES.unknownStyle(chosen ?? "", style.label));
   state.warned ||= !known;
-  log.debug(`Captions ${clipId}: ${pages.length} page(s), ${position}`);
-  await writeTextAtomic(dir.captions(clipId), writeAss(pages, { lang, ...captionMargins(project, deps.presets), position, style }));
+  log.debug(`Captions ${clipId}: ${pages.length} page(s), ${position.position}`);
+  await writeTextAtomic(dir.captions(clipId), writeAss(pages, { lang, ...margins, position, style }));
   ctx.progress(1);
   return { outputs: [dir.captions(clipId)] };
 }

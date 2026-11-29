@@ -56,6 +56,9 @@ boxes, readable on a phone, clear of platform buttons.
   `--caption-style <id>`. The new-project page shows a style picker (shadcn `Select`), filled from
   the settings view, with Output settings providing the default. The captions settings key includes
   the resolved style, so changing it reruns captions and render only.
+- R10. **Position.** The caption block's anchor comes from `captionAnchor` in `src/shared/facecam.ts`:
+  bottom safe area by default, the seam in `split` (SPEC-080), and clear of the webcam panel or
+  bubble in `facecam` (SPEC-085 R7). The review preview uses the same function.
 
 ## Language notes
 

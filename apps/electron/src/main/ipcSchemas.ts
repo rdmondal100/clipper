@@ -1,3 +1,4 @@
+import { FACECAM_CHOICES } from "@shared/facecam";
 import { WHISPER_MODELS } from "@shared/languages";
 import { LanguageCodeSchema, ProjectSchema, SettingsPatchSchema } from "@shared/schemas";
 import type { InvokeChannel, RequestOf } from "@shared/types";
@@ -15,6 +16,7 @@ const ClipPatchSchema = z.object({
   pageTexts: z.array(z.string().max(2000)).max(500).optional(),
   captionStyle: z.string().regex(/^[a-z0-9-]+$/).optional(),
   layout: z.enum(["auto", "fill", "split", "fit-blur", "facecam"]).optional(),
+  facecamPlacement: z.enum([...FACECAM_CHOICES, "project"]).optional(), // SPEC-085 R10: "project" removes the override
   status: z.enum(["kept", "discarded"]).optional(),
 });
 
@@ -23,6 +25,7 @@ const REQUEST_SCHEMAS: { [Key in InvokeChannel]: z.ZodType<RequestOf<Key>> | nul
   "app:get-info": null,
   "dialog:pick-video": null,
   "dialog:pick-folder": null,
+  "media:frame": z.object({ sourcePath: z.string().min(1).max(1000), at: z.number().min(0).max(1) }),
   "project:list": null,
   "project:get": z.object({ id: IdSchema }),
   "project:create": z.object({ sourcePath: z.string().min(1), language: LanguageCodeSchema, settings: ProjectSchema.shape.settings }),

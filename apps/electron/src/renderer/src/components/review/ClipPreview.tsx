@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { VideoOff } from "lucide-react";
+import { BORDER, captionAnchor, facecamPanels, isCorner } from "@shared/facecam";
 import { LANGUAGES } from "@shared/languages";
 import { xAt } from "@shared/reframe";
 import type { ClipDetail } from "@shared/types";
@@ -25,10 +26,21 @@ function drawFrame(canvas: HTMLCanvasElement, video: HTMLVideoElement, clip: Cli
     }
     return;
   }
+  // SPEC-085 R9: the same panels render uses, scaled to the canvas
   if (reframe?.layout === "facecam" && first && second) {
-    const top = h / 3;
-    ctx.drawImage(video, (first.keyframes[0]?.x ?? 0) * k, first.y * k, first.width * k, first.height * k, 0, 0, w, top);
-    ctx.drawImage(video, (second.keyframes[0]?.x ?? 0) * k, second.y * k, second.width * k, second.height * k, 0, top, w, h - top);
+    const placement = reframe.placement ?? "top";
+    const s = w / OUTPUT.width;
+    const { cam, game } = facecamPanels(placement, { ...OUTPUT, safeBottom: CAPTION_SAFE_BOTTOM });
+    const draw = (crop: typeof first, rect: { x: number; y: number; width: number; height: number }) =>
+      ctx.drawImage(video, (crop.keyframes[0]?.x ?? 0) * k, crop.y * k, crop.width * k, crop.height * k, rect.x * s, rect.y * s, rect.width * s, rect.height * s);
+    draw(second, game);
+    if (isCorner(placement)) {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(cam.x * s, cam.y * s, cam.width * s, cam.height * s);
+      draw(first, { x: cam.x + BORDER, y: cam.y + BORDER, width: cam.width - 2 * BORDER, height: cam.height - 2 * BORDER });
+    } else {
+      draw(first, cam);
+    }
     return;
   }
   if (reframe?.layout === "fit-blur") {
@@ -64,12 +76,13 @@ function CaptionOverlay({ clip, t, height }: { clip: ClipDetail; t: number; heig
     if (word.start <= t) active = index;
   });
   const lines = page.lineWords ?? page.lines.map((line) => line.split(" ").map((text) => ({ text, start: page.start })));
-  const seam = clip.reframe?.layout === "split";
+  // SPEC-085 R7: the same anchor the captions stage writes into the .ass
+  const anchor = captionAnchor(clip.reframe?.layout, clip.reframe?.placement, { ...OUTPUT, safeBottom: CAPTION_SAFE_BOTTOM });
   let index = 0;
   return (
     <div
       className="pointer-events-none absolute inset-x-0 flex justify-center px-[6%]"
-      style={seam ? { top: "50%", transform: "translateY(-50%)" } : clip.reframe?.layout === "facecam" ? { top: 680 * scale } : { bottom: CAPTION_SAFE_BOTTOM * scale }}
+      style={anchor.position === "seam" ? { top: "50%", transform: "translateY(-50%)" } : anchor.position === "top" ? { top: anchor.y * scale } : { bottom: anchor.marginV * scale }}
     >
       <p
         lang={clip.language}

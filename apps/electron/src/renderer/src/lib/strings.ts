@@ -61,6 +61,7 @@ const strings = {
       tutorial: "Tutorial",
       vlog: "Vlog",
       interview: "Interview",
+      gaming: "Gaming live stream",
       other: "Other",
     },
     setup: "AI setup",
@@ -76,6 +77,31 @@ const strings = {
     needPlatform: "Choose at least one platform.",
     badLength: "The shortest length must be less than the longest.",
     fixProblems: "Fix the items above first.",
+    needWebcamBox: "Mark the webcam, or let Clipper find it automatically.",
+  },
+
+  // SPEC-085
+  facecam: {
+    title: "Face reaction",
+    hint: "Where your webcam goes in each short, or leave it out.",
+    placements: {
+      top: "Top",
+      bottom: "Bottom",
+      "top-left": "Top left",
+      "top-right": "Top right",
+      "bottom-left": "Bottom left",
+      "bottom-right": "Bottom right",
+      none: "No face",
+    },
+    find: "Find the webcam",
+    auto: "Automatically",
+    manual: "Mark it myself",
+    manualHint: "Drag a box around your webcam on the picture.",
+    anotherFrame: "Another frame",
+    loading: "Getting a picture from the video…",
+    tooSmall: "Draw a bigger box around the webcam.",
+    marked: "Webcam marked",
+    projectDefault: "Project default",
   },
 
   project: {

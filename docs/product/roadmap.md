@@ -70,6 +70,7 @@ cloud transcription, and the UI says so.
 | SPEC-080 | Face-tracked reframe, fit-with-blur, split layout |
 | SPEC-090 | Word-by-word highlighted captions, style presets |
 | SPEC-070 | Scene-cut and silence nudging polish |
+| SPEC-085 | Gaming live stream: face reaction placement (top / bottom / corner / none), marked webcam box (added 2026-11-30) |
 
 **Exit check:** side by side with the M1 output, M2 clips look clearly better on all fixtures.
 

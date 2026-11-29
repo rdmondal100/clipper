@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FACECAM_CHOICES, FACECAM_PLACEMENTS } from "./facecam";
 import { LANGUAGE_CODES, WHISPER_MODELS } from "./languages";
 
 // Zod schemas for everything that comes from outside our code: project files on disk, LLM output,
@@ -19,6 +20,15 @@ const StageNameSchema = z.enum([
 
 const PresetIdSchema = z.enum(["youtube-shorts", "facebook-reels", "instagram-reels", "tiktok"]);
 
+// SPEC-085: where the face reaction goes in a gaming short
+const FacecamPlacementSchema = z.enum(FACECAM_PLACEMENTS);
+const FacecamChoiceSchema = z.enum(FACECAM_CHOICES);
+// the webcam box the user marked, normalized to the source frame
+const FacecamBoxSchema = z
+  .object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().gt(0).max(1), h: z.number().gt(0).max(1) })
+  .refine((box) => box.x + box.w <= 1 + 1e-6 && box.y + box.h <= 1 + 1e-6, { message: "The webcam box must be inside the frame" });
+const FacecamSettingSchema = z.object({ placement: FacecamChoiceSchema, box: FacecamBoxSchema.optional() });
+
 // SPEC-010: project.json
 const ProjectSchema = z.object({
   schemaVersion: z.literal(1),
@@ -37,8 +47,9 @@ const ProjectSchema = z.object({
     minSec: z.number().positive(),
     maxSec: z.number().positive(),
     presets: z.array(PresetIdSchema).min(1),
-    contentType: z.enum(["podcast", "lecture", "religious-talk", "tutorial", "vlog", "interview", "other"]).optional(),
+    contentType: z.enum(["podcast", "lecture", "religious-talk", "tutorial", "vlog", "interview", "gaming", "other"]).optional(),
     captionStyle: z.string().optional(), // SPEC-090 R9: a caption-styles.json id; absent → the file's default
+    facecam: FacecamSettingSchema.optional(), // SPEC-085: gaming projects only
   }),
   rights: z.object({ confirmedAt: z.iso.datetime(), url: z.string() }).optional(), // SPEC-190
 });
@@ -255,6 +266,7 @@ const ClipEditsSchema = z.object({
   words: z.array(WordSchema).optional(), // edited caption words on clip time (R3)
   captionStyle: z.string().optional(),
   layout: z.enum(["auto", "fill", "split", "fit-blur", "facecam"]).optional(),
+  facecamPlacement: FacecamChoiceSchema.optional(), // SPEC-085 R2: wins over the project's placement
   status: z.enum(["kept", "discarded"]).optional(), // R10
   updatedAt: z.iso.datetime(),
 });
@@ -274,7 +286,8 @@ const FacesFileSchema = z.object({
 // SPEC-080: stages/reframe/<clipId>.json; x is the crop's left edge in source pixels
 const ReframeSchema = z.object({
   schemaVersion: z.literal(1),
-  layout: z.enum(["fill", "split", "fit-blur", "facecam"]),
+  layout: z.enum(["fill", "split", "fit-blur", "facecam", "gameplay"]),
+  placement: FacecamPlacementSchema.optional(), // SPEC-085: facecam only; absent = "top" (SPEC-080)
   sourceWidth: z.number().int().positive(),
   sourceHeight: z.number().int().positive(),
   crops: z.array(
@@ -502,6 +515,10 @@ type EvalClipRuns = z.infer<typeof EvalClipRunsSchema>;
 type EvalRatingKey = z.infer<typeof EvalRatingKeySchema>;
 
 export {
+  FacecamBoxSchema,
+  FacecamChoiceSchema,
+  FacecamPlacementSchema,
+  FacecamSettingSchema,
   AppSettingsSchema,
   SettingsPatchSchema,
   CloudTranscriptionConfigSchema,

@@ -1,4 +1,5 @@
 // shared by main, preload and renderer: every IPC channel and the data it carries (SPEC-130)
+import type { FacecamChoice } from "./facecam";
 import type { LanguageCode, WhisperModel } from "./languages";
 import type { Privacy } from "./providers";
 import type { ModelDownloadState } from "./whisperModels";
@@ -85,6 +86,8 @@ type ClipDetail = {
   files: { presetId: PresetId; video: string; thumbnail: string }[]; // media:// URLs of the renders
   captionStyle: CaptionStyle; // resolved
   layout: "auto" | "fill" | "split" | "fit-blur" | "facecam";
+  facecamPlacement: FacecamChoice | "project"; // SPEC-085 R10: the clip's override, or the project's choice
+  gaming: boolean; // the project is a gaming live stream
   status?: "kept" | "discarded";
   edited: boolean;
   stale: boolean; // edited after the last render
@@ -98,6 +101,7 @@ type ClipPatch = {
   pageTexts?: string[];
   captionStyle?: string;
   layout?: ClipDetail["layout"];
+  facecamPlacement?: ClipDetail["facecamPlacement"]; // "project" removes the override
   status?: "kept" | "discarded";
 };
 
@@ -150,6 +154,7 @@ type EventPayloadMapping = {
   "app:get-info": { request: void; response: AppInfo };
   "dialog:pick-video": { request: void; response: { path: string; name: string } | null };
   "dialog:pick-folder": { request: void; response: string | null };
+  "media:frame": { request: { sourcePath: string; at: number }; response: Result<{ dataUrl: string; width: number; height: number }> }; // SPEC-085 R12
   "project:list": { request: void; response: ProjectSummary[] };
   "project:get": { request: { id: string }; response: ProjectDetail | null };
   "project:create": { request: { sourcePath: string; language: LanguageCode; settings: Project["settings"] }; response: Result<{ project: ProjectSummary }> };

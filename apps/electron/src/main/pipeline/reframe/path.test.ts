@@ -101,6 +101,61 @@ describe("facecam layout (R11–R13)", () => {
   });
 });
 
+describe("gaming face reaction (SPEC-085)", () => {
+  const source = { ...HD, durationSec: 8 };
+  const corner = Array.from({ length: 32 }, (_value, index) => ({ t: index / 4, faces: [{ x: 0.84, y: 0.7, w: 0.06, h: 0.1, score: 0.9 }] }));
+  const inside = (crop: { width: number; height: number; y: number; keyframes: { x: number }[] }) =>
+    crop.width % 2 === 0 && crop.height % 2 === 0 && crop.y >= 0 && crop.y + crop.height <= 1080 && (crop.keyframes[0]?.x ?? -1) >= 0 && (crop.keyframes[0]?.x ?? 0) + crop.width <= 1920;
+
+  it("gives [cam, game] crops with the panel's aspect for every placement (R5)", () => {
+    for (const placement of ["top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right"] as const) {
+      const plan = planReframe(corner, source, undefined, { placement });
+      expect(plan.layout).toBe("facecam");
+      expect(plan.placement).toBe(placement);
+      const [cam, game] = plan.crops;
+      if (!cam || !game) throw new Error("missing crops");
+      expect(inside(cam) && inside(game)).toBe(true);
+      const corners = placement.includes("-");
+      expect(cam.width / cam.height).toBeCloseTo(corners ? 4 / 3 : 1080 / 640, 1);
+      expect(game.width / game.height).toBeCloseTo(corners ? 9 / 16 : 1080 / 1280, 1);
+    }
+  });
+
+  it("matches SPEC-080's facecam crops for top", () => {
+    const auto = planReframe(corner, source);
+    const top = planReframe(corner, source, undefined, { placement: "top" });
+    expect(top.crops).toEqual(auto.crops);
+    expect(auto.placement).toBeUndefined(); // a project without the setting is unchanged
+  });
+
+  it("gives gameplay only for none (R4)", () => {
+    expect(planReframe(corner, source, undefined, { placement: "none" })).toEqual({ layout: "gameplay", crops: [centredCrop(HD)] });
+  });
+
+  it("uses the marked box without detection (R3, R5)", () => {
+    const box = { x: 0.05, y: 0.05, w: 0.2, h: 0.25 }; // 384×270 px
+    const plan = planReframe([], source, undefined, { placement: "top-right", box });
+    expect(plan.layout).toBe("facecam");
+    const cam = plan.crops[0];
+    expect(cam).toEqual({ width: 360, height: 270, y: 54, keyframes: [{ t: 0, x: 108 }] });
+  });
+
+  it("finds a still face away from the corners only when told it's a game stream (R3)", () => {
+    const middle = corner.map((sample) => ({ ...sample, faces: [{ x: 0.45, y: 0.4, w: 0.1, h: 0.15, score: 0.9 }] }));
+    expect(planReframe(middle, source).layout).toBe("fill");
+    expect(planReframe(middle, source, undefined, { placement: "bottom" }).layout).toBe("facecam");
+  });
+
+  it("falls back to gameplay and flags it when no webcam is found (R3)", () => {
+    expect(planReframe([], source, undefined, { placement: "top" })).toMatchObject({ layout: "gameplay", noCam: true });
+  });
+
+  it("lets Follow face, Two people and Whole frame win over the placement (R2)", () => {
+    expect(planReframe(corner, source, "fill", { placement: "top" }).layout).toBe("fill");
+    expect(planReframe(corner, source, "fit-blur", { placement: "top" }).layout).toBe("fit-blur");
+  });
+});
+
 describe("crop path (R3–R7)", () => {
   it("does not move while the face wobbles inside the dead zone", () => {
     // ±15% of a 606 px crop = ±91 px = ±0.047 of the frame

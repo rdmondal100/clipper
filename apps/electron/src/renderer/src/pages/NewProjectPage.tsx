@@ -6,13 +6,18 @@ import type { PresetId, Project } from "@shared/schemas";
 import type { SettingsView } from "@shared/types";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { FacecamChoice } from "@shared/facecam";
 import { ErrorAlert } from "../components/ErrorAlert";
+import { FacecamBoxPicker } from "../components/FacecamBoxPicker";
+import { FacecamPlacementPicker } from "../components/FacecamPlacementPicker";
+import type { Box } from "../lib/box";
 import { PrivacyLabel } from "../components/PrivacyLabel";
 import { useFileDrop } from "../hooks/useFileDrop";
 import { api } from "../lib/api";
@@ -84,11 +89,17 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
   const [maxSec, setMaxSec] = useState("60");
   const [contentType, setContentType] = useState<string>(NO_CONTENT_TYPE);
   const [captionStyle, setCaptionStyle] = useState<string>(""); // SPEC-090 R9
+  const [placement, setPlacement] = useState<FacecamChoice>("top"); // SPEC-085 R1
+  const [markWebcam, setMarkWebcam] = useState(false);
+  const [webcamBox, setWebcamBox] = useState<Box>();
   const [problems, setProblems] = useState<string[] | undefined>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [initialized, setInitialized] = useState(false);
   const { dragging, handlers } = useFileDrop(setSourcePath);
+
+  // a box marked on another video means nothing for this one
+  useEffect(() => setWebcamBox(undefined), [sourcePath]);
 
   // pre-fill from the Output defaults and the last language, once the settings have arrived
   useEffect(() => {
@@ -125,6 +136,8 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
   const max = Number(maxSec);
   const lengthOk = Number.isFinite(min) && Number.isFinite(max) && min > 0 && min < max;
   const countOk = Number.isInteger(count) && count >= 1 && count <= 30;
+  const gaming = contentType === "gaming";
+  const needsBox = gaming && placement !== "none" && markWebcam && !webcamBox;
   // SPEC-140 R3: why the button is disabled, in one line
   const blocker = !sourcePath
     ? strings.newProject.needVideo
@@ -134,9 +147,11 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
         ? strings.newProject.needPlatform
         : !lengthOk || !countOk
           ? strings.newProject.badLength
-          : problems === undefined || problems.length > 0
-            ? strings.newProject.fixProblems
-            : undefined;
+          : needsBox
+            ? strings.newProject.needWebcamBox
+            : problems === undefined || problems.length > 0
+              ? strings.newProject.fixProblems
+              : undefined;
 
   async function browse() {
     const picked = await api.invoke("dialog:pick-video");
@@ -154,6 +169,8 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
       presets,
       ...(contentType !== NO_CONTENT_TYPE ? { contentType: contentType as ContentType } : {}),
       ...(captionStyle ? { captionStyle } : {}),
+      // SPEC-085: only gaming projects carry a face reaction choice
+      ...(gaming ? { facecam: { placement, ...(markWebcam && webcamBox && placement !== "none" ? { box: webcamBox } : {}) } } : {}),
     };
     const created = await api.invoke("project:create", { sourcePath, language, settings });
     if (!created.ok) {
@@ -290,6 +307,33 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
           </Field>
         </div>
       </div>
+
+      {gaming ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{strings.facecam.title}</CardTitle>
+            <CardDescription>{strings.facecam.hint}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-5">
+            <FacecamPlacementPicker value={placement} onChange={(next) => next !== "project" && setPlacement(next)} />
+            {placement !== "none" ? (
+              <Field label={strings.facecam.find}>
+                <RadioGroup value={markWebcam ? "manual" : "auto"} onValueChange={(value) => setMarkWebcam(value === "manual")} className="flex gap-5">
+                  <label className="flex items-center gap-2 text-sm">
+                    <RadioGroupItem value="auto" />
+                    {strings.facecam.auto}
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <RadioGroupItem value="manual" />
+                    {strings.facecam.manual}
+                  </label>
+                </RadioGroup>
+                {markWebcam && sourcePath ? <FacecamBoxPicker sourcePath={sourcePath} box={webcamBox} onChange={setWebcamBox} /> : null}
+              </Field>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
 
       {view ? <SetupSummary view={view} language={language} /> : null}
 

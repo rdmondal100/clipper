@@ -123,6 +123,13 @@ describe("clip service (SPEC-150)", () => {
     expect(existsSync(paths.edits("c01"))).toBe(false);
   });
 
+  it("saves a face reaction override and drops it again with \"project\" (SPEC-085 R10)", async () => {
+    const clips = service();
+    expect(await clips.update(projectId, "c01", { facecamPlacement: "bottom-left" })).toMatchObject({ ok: true, clip: { facecamPlacement: "bottom-left", gaming: false } });
+    expect(await clips.update(projectId, "c01", { facecamPlacement: "project" })).toMatchObject({ ok: true, clip: { facecamPlacement: "project" } });
+    await clips.reset(projectId, "c01");
+  });
+
   it("exports every preset file and a clips.txt in the project's script (R9)", async () => {
     const folder = join(root, "Videos", "Clipper", "আমার প্রজেক্ট");
     const result = await service().exportClips(projectId, ["c01"], folder);

@@ -3,7 +3,7 @@ import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { FacesFileSchema, PresetsFileSchema, ReframeSchema } from "@shared/schemas";
-import type { Clip, Preset } from "@shared/schemas";
+import type { Clip, Preset, Project } from "@shared/schemas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { probeMedia } from "../../media";
 import { createFaceDetector, FaceModelError } from "../../media/faces";
@@ -40,8 +40,9 @@ function clip(start: number, end: number): Clip {
   return { id: "c01", candidateId: "c01", start, end, firstSegment: 0, lastSegment: 1, title: "শিরোনাম", hook: "শুনুন", total: 80, flags: [] };
 }
 
-async function project(source: string, theClip: Clip, size = { width: 1920, height: 1080 }) {
-  const { paths, project: made } = await createProject({ root: join(root, "projects"), sourcePath: source, language: "bn", settings: { clipCount: 1, minSec: 1, maxSec: 60, presets: ["youtube-shorts"] } });
+async function project(source: string, theClip: Clip, size = { width: 1920, height: 1080 }, extra: Partial<Project["settings"]> = {}) {
+  const settings = { clipCount: 1, minSec: 1, maxSec: 60, presets: ["youtube-shorts" as const], ...extra };
+  const { paths, project: made } = await createProject({ root: join(root, "projects"), sourcePath: source, language: "bn", settings });
   await writeJsonAtomic(paths.probe, {
     schemaVersion: 1,
     durationSec: 12,
@@ -111,6 +112,62 @@ describe("reframe stage with a fake detector", () => {
   });
 });
 
+describe("reframe stage, gaming face reaction (SPEC-085)", () => {
+  // a small, still webcam face in the bottom-right corner
+  const cam: DetectFaces = async ({ start, end, fps }) =>
+    Array.from({ length: Math.floor((end - start) * fps) }, (_value, index) => ({ t: index / fps, faces: [{ x: 0.84, y: 0.7, w: 0.06, h: 0.1, score: 0.9 }] }));
+
+  async function gamingProject(facecam: StageContext["project"]["settings"]["facecam"]) {
+    const made = await project(join(root, "x.mp4"), clip(1, 9));
+    const withSetting = { ...made.project, settings: { ...made.project.settings, contentType: "gaming" as const, ...(facecam ? { facecam } : {}) } };
+    return { paths: made.paths, project: withSetting };
+  }
+
+  async function edit(paths: ProjectPaths, patch: Record<string, unknown>) {
+    await writeJsonAtomic(paths.edits("c01"), { schemaVersion: 1, updatedAt: "2026-11-30T10:00:00.000Z", ...patch });
+  }
+
+  it("records the project's placement", async () => {
+    const { paths, project: made } = await gamingProject({ placement: "bottom-left" });
+    await createReframeStage({ detectFaces: cam, modelPath: MODEL }).run(context(paths, made), "c01");
+    expect(await readJsonFile(paths.reframe("c01"), ReframeSchema, silentLogger)).toMatchObject({ layout: "facecam", placement: "bottom-left" });
+  });
+
+  it("lets the clip's placement win, and Follow face win over both (R2)", async () => {
+    const { paths, project: made } = await gamingProject({ placement: "top" });
+    const stage = createReframeStage({ detectFaces: cam, modelPath: MODEL });
+    await edit(paths, { facecamPlacement: "none" });
+    await stage.run(context(paths, made), "c01");
+    expect((await readJsonFile(paths.reframe("c01"), ReframeSchema, silentLogger))?.layout).toBe("gameplay");
+    await edit(paths, { facecamPlacement: "bottom", layout: "fill" });
+    await stage.run(context(paths, made), "c01");
+    expect((await readJsonFile(paths.reframe("c01"), ReframeSchema, silentLogger))?.layout).toBe("fill");
+  });
+
+  it("uses a marked box even without a face detector (R3)", async () => {
+    const { paths, project: made } = await gamingProject({ placement: "top", box: { x: 0.7, y: 0.6, w: 0.25, h: 0.3 } });
+    const { warnings, log } = recordingLog();
+    await createReframeStage().run(context(paths, made, log), "c01");
+    expect(await readJsonFile(paths.reframe("c01"), ReframeSchema, silentLogger)).toMatchObject({ layout: "facecam", placement: "top" });
+    expect(warnings).toEqual([]);
+  });
+
+  it("warns and shows gameplay when no webcam is found (R3)", async () => {
+    const { paths, project: made } = await gamingProject({ placement: "top" });
+    const { warnings, log } = recordingLog();
+    await createReframeStage({ detectFaces: async () => [], modelPath: MODEL }).run(context(paths, made, log), "c01");
+    expect((await readJsonFile(paths.reframe("c01"), ReframeSchema, silentLogger))?.layout).toBe("gameplay");
+    expect(warnings).toEqual([MESSAGES.noCam("c01")]);
+  });
+
+  it("puts the project's face reaction setting in the cache key (R11)", async () => {
+    const { project: made } = await gamingProject({ placement: "top" });
+    const stage = createReframeStage();
+    const other = { ...made, settings: { ...made.settings, facecam: { placement: "bottom" as const } } };
+    expect(stage.settingsKey(made)).not.toEqual(stage.settingsKey(other));
+  });
+});
+
 // the real detector and ffmpeg on videos whose face positions are known
 describe.skipIf(!HAVE_BINS)("reframe with real YuNet + ffmpeg (skipped without the binaries)", () => {
   let presets: Preset[];
@@ -125,8 +182,8 @@ describe.skipIf(!HAVE_BINS)("reframe with real YuNet + ffmpeg (skipped without t
   }, 120_000);
 
   // reframe on the "proxy" (the full video stands in for it), then render with the layout
-  async function reframeAndRender(video: string, theClip: Clip) {
-    const { paths } = await project(video, theClip);
+  async function reframeAndRender(video: string, theClip: Clip, extra: Partial<Project["settings"]> = {}) {
+    const { paths } = await project(video, theClip, undefined, extra);
     await copyFile(video, paths.proxy);
     const pages = [{ start: 0, end: theClip.end - theClip.start, lines: ["ক্ষমা করবেন,", "আমি স্ট্রেস নিচ্ছি না।"] }];
     await writeTextAtomic(paths.captions(theClip.id), writeAss(pages, { lang: "bn", marginV: 420, marginSide: 60 }));
@@ -174,6 +231,14 @@ describe.skipIf(!HAVE_BINS)("reframe with real YuNet + ffmpeg (skipped without t
     expect(face?.keyframes[0]?.x).toBeGreaterThan(1350);
     expect(face?.y).toBeGreaterThan(550);
   }, 120_000);
+
+  it("renders the gaming placements at 1080×1920: bottom, a corner bubble and gameplay only (SPEC-085)", async () => {
+    for (const placement of ["bottom", "bottom-right", "none"] as const) {
+      const { reframe } = await reframeAndRender(videos.gaming, clip(0.5, 3.5), { contentType: "gaming", facecam: { placement } });
+      expect(reframe?.layout).toBe(placement === "none" ? "gameplay" : "facecam");
+      if (placement !== "none") expect(reframe?.placement).toBe(placement);
+    }
+  }, 180_000);
 
   it("uses fit-blur when there is no face", async () => {
     const { reframe } = await reframeAndRender(videos.noFace, clip(0.5, 6.5));

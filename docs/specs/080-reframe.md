@@ -106,6 +106,9 @@ and the gameplay below.
   falls back to `fill`.
 - R14. **Captions** in `facecam` sit just under the facecam panel (top-aligned at y = 680), on the
   gameplay, away from game HUDs at the bottom.
+- R15. **Gaming projects** (SPEC-085): the user's face reaction choice (top, bottom, a corner bubble
+  or none, plus an optional marked webcam box) replaces R13's choice. Projects without it behave
+  as above.
 
 ## Errors
 

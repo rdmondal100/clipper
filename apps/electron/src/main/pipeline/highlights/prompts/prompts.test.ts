@@ -36,6 +36,13 @@ describe("map prompt", () => {
     expect(retry.prompt).toContain("- bad id");
     expect(retry.prompt).toContain("Reminder: write every \"title\" and \"hook\" in Bangla (Bengali script)");
   });
+
+  // SPEC-085 R13
+  it.each(LANGUAGE_CODES)("names a gaming live stream and asks for reactions (%s)", (lang) => {
+    const { system } = renderMapPrompt({ lang, minSec: 20, maxSec: 60, contentType: "gaming", segments: segments(lang) });
+    expect(system).toContain("The video is a gaming live stream.\nFavour big reactions, wins, fails and funny moments.\n");
+    expect(renderMapPrompt({ lang, minSec: 20, maxSec: 60, contentType: "podcast", segments: [] }).system).not.toContain("Favour");
+  });
 });
 
 describe("rank prompt", () => {

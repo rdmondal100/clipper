@@ -1,3 +1,4 @@
+import { BORDER, facecamPanels, isCorner } from "@shared/facecam";
 import type { Preset, Reframe } from "@shared/schemas";
 import { xAt } from "@shared/reframe";
 import { encoderArgs } from "./encoders";
@@ -70,11 +71,21 @@ function layoutFilter(input: RenderArgsInput) {
     const half = preset.height / 2;
     return `split=2[top][bottom];[top]${crop(first)},${scale(preset.width, half)}[t];[bottom]${crop(second)},${scale(preset.width, half)}[b];[t][b]vstack`;
   }
-  // R12: facecam panel 1080×640 over gameplay 1080×1280
+  // SPEC-080 R12 / SPEC-085 R6, R8: the cam stacked on top or at the bottom, or a bordered bubble in a corner
   if (reframe?.layout === "facecam" && first && second) {
     const crop = (item: typeof first) => `crop=${item.width}:${item.height}:${item.keyframes[0]?.x ?? 0}:${item.y}`;
-    const top = Math.round(preset.height / 3);
-    return `split=2[cam][game];[cam]${crop(first)},${scale(preset.width, top)}[c];[game]${crop(second)},${scale(preset.width, preset.height - top)}[g];[c][g]vstack`;
+    const placement = reframe.placement ?? "top";
+    const { cam, game } = facecamPanels(placement, { width: preset.width, height: preset.height, safeBottom: preset.captionSafe.bottom });
+    if (isCorner(placement)) {
+      const bubble = `${scale(cam.width - 2 * BORDER, cam.height - 2 * BORDER)},pad=${cam.width}:${cam.height}:${BORDER}:${BORDER}:white`;
+      return `split=2[cam][game];[cam]${crop(first)},${bubble}[c];[game]${crop(second)},${scale(game.width, game.height)}[g];[g][c]overlay=${cam.x}:${cam.y}`;
+    }
+    const stack = placement === "top" ? "[c][g]vstack" : "[g][c]vstack";
+    return `split=2[cam][game];[cam]${crop(first)},${scale(cam.width, cam.height)}[c];[game]${crop(second)},${scale(game.width, game.height)}[g];${stack}`;
+  }
+  // SPEC-085 R4: gameplay only, one static crop
+  if (reframe?.layout === "gameplay" && first) {
+    return `crop=${first.width}:${first.height}:${first.keyframes[0]?.x ?? 0}:${first.y},${scale(preset.width, preset.height)}`;
   }
   if (reframe?.layout === "fit-blur") {
     return (

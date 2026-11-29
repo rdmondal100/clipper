@@ -96,7 +96,8 @@ One page, `ReviewPage`, reached from a project's clip list. It must work on a 13
   re-render". Export of a stale clip asks to re-render first, or export the old file.
 - R7. **Reset** deletes the clip's edits file; the clip goes back to the pipeline's version.
 - R8. **Layout override** (`fill`/`split`/`fit-blur`) is applied by reframe. `split` without two
-  people falls back to `fill` with a note in the inspector. `auto` = SPEC-080's choice.
+  people falls back to `fill` with a note in the inspector. `auto` = SPEC-080's choice. The
+  per-clip face reaction choice for game streams is SPEC-085 R10.
 - R9. **Paths**: IPC takes project IDs and clip IDs only; files are resolved in main. Exported
   file names stay ASCII (SPEC-100 R6); titles go in `clips.txt` (UTF-8 with BOM).
 - R10. Keep/discard is stored in the edits file and shown in the list. Export defaults to the

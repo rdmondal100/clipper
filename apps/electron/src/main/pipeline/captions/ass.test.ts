@@ -33,6 +33,14 @@ describe("writeAss (R5, R6)", () => {
     expect(parsed.events).toEqual(pages.map((page) => ({ ...page, style: "Caption" })));
   });
 
+  it("places the block from the caption anchor (SPEC-080 R14, SPEC-085 R7)", () => {
+    const styleOf = (position: Parameters<typeof writeAss>[1]["position"]) => parseAss(writeAss([], { lang: "en", marginV: 420, marginSide: 60, position })).styles[0];
+    expect(styleOf({ position: "top", y: 680 })).toMatchObject({ alignment: 8, marginV: 680 });
+    expect(styleOf({ position: "bottom", marginV: 760 })).toMatchObject({ alignment: 2, marginV: 760 });
+    expect(styleOf({ position: "seam" })).toMatchObject({ alignment: 5 });
+    expect(styleOf(undefined)).toMatchObject({ alignment: 2, marginV: 420 });
+  });
+
   it("uses a white bold fill, black outline 6 and no shadow", () => {
     const style = writeAss([], { lang: "en", marginV: 420, marginSide: 60 }).split("\n").find((line) => line.startsWith("Style:"));
     expect(style).toBe("Style: Caption,Montserrat ExtraBold,72,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,6,0,2,60,60,420,1");

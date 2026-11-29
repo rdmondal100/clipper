@@ -9,6 +9,7 @@ import { openDatabase } from "./db";
 import type { Database } from "./db";
 import { detectOllama } from "./ai/ollama";
 import { hardwareProfile } from "./hardware";
+import { grabFrame } from "./media/frame";
 import { createModelDownloader } from "./models";
 import { createClipService, safeFolderName } from "./clips/service";
 import { registerIpc } from "./ipc";
@@ -36,6 +37,7 @@ import { createMainWindow, getMainWindow, showMainWindow } from "./window/mainWi
 
 const EXE = ".exe";
 const TEST_CONNECTION_TIMEOUT_MS = 10 * 60 * 1000; // several calls, each with SPEC-110 R4's own timeout
+const FRAME_TIMEOUT_MS = 30_000; // a huge or network file can take a while to seek
 
 const QUIT_PROMPT = {
   message: "Clipper is still making clips. Quit anyway?",
@@ -115,6 +117,8 @@ async function start() {
       onChange: (state) => ipcBroadcast("model:download-changed", state),
     }),
     detectOllama: (baseUrl) => detectOllama(baseUrl ?? OLLAMA_DEFAULT_URL),
+    // SPEC-085 R12: one frame is ~100 ms of ffmpeg, light enough for main
+    frame: (sourcePath, at) => grabFrame(bins, sourcePath, at, app.getPath("temp"), AbortSignal.timeout(FRAME_TIMEOUT_MS)),
     window: getMainWindow,
     log,
   });

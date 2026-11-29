@@ -1,6 +1,6 @@
-import type { Preset } from "@shared/schemas";
+import type { Preset, Reframe } from "@shared/schemas";
 import { describe, expect, it } from "vitest";
-import { centerCrop, filterPath, renderArgs, thumbnailArgs } from "./ffmpegArgs";
+import { centerCrop, filterPath, layoutFilter, renderArgs, thumbnailArgs } from "./ffmpegArgs";
 
 const PRESET: Preset = {
   id: "youtube-shorts",
@@ -20,6 +20,35 @@ describe("centerCrop (R3)", () => {
     expect(centerCrop(1080, 1920)).toBe("crop=1080:1920");
     expect(centerCrop(1080, 1080)).toBe("crop=606:1080");
     expect(centerCrop(720, 1600)).toBe("crop=720:1280");
+  });
+});
+
+describe("layoutFilter, gaming placements (SPEC-085 R8)", () => {
+  const crops = [
+    { width: 390, height: 230, y: 600, keyframes: [{ t: 0, x: 1500 }] },
+    { width: 910, height: 1080, y: 0, keyframes: [{ t: 0, x: 505 }] },
+  ];
+  const input = (reframe: Reframe) =>
+    ({ preset: PRESET, width: 1920, height: 1080, reframe }) as Parameters<typeof layoutFilter>[0];
+  const facecam = (placement?: Reframe["placement"]): Reframe => ({ schemaVersion: 1, layout: "facecam", ...(placement ? { placement } : {}), sourceWidth: 1920, sourceHeight: 1080, crops });
+
+  it("stacks the cam on top (SPEC-080 files too) or at the bottom", () => {
+    const top = "split=2[cam][game];[cam]crop=390:230:1500:600,scale=1080:640:flags=lanczos[c];[game]crop=910:1080:505:0,scale=1080:1280:flags=lanczos[g];[c][g]vstack";
+    expect(layoutFilter(input(facecam()))).toBe(top);
+    expect(layoutFilter(input(facecam("top")))).toBe(top);
+    expect(layoutFilter(input(facecam("bottom")))).toBe(top.replace("[c][g]vstack", "[g][c]vstack"));
+  });
+
+  it("overlays a white-bordered bubble in a corner", () => {
+    expect(layoutFilter(input(facecam("bottom-right")))).toBe(
+      "split=2[cam][game];[cam]crop=390:230:1500:600,scale=392:292:flags=lanczos,pad=400:300:4:4:white[c];[game]crop=910:1080:505:0,scale=1080:1920:flags=lanczos[g];[g][c]overlay=640:1200",
+    );
+    expect(layoutFilter(input(facecam("top-left")))).toMatch(/overlay=40:180$/);
+  });
+
+  it("crops gameplay only", () => {
+    const reframe: Reframe = { schemaVersion: 1, layout: "gameplay", sourceWidth: 1920, sourceHeight: 1080, crops: [{ width: 606, height: 1080, y: 0, keyframes: [{ t: 0, x: 657 }] }] };
+    expect(layoutFilter(input(reframe))).toBe("crop=606:1080:657:0,scale=1080:1920:flags=lanczos");
   });
 });
 

@@ -101,6 +101,8 @@ function createClipService(deps: ClipServiceDeps) {
       files,
       captionStyle: style,
       layout: edits?.layout ?? "auto",
+      facecamPlacement: edits?.facecamPlacement ?? "project",
+      gaming: project.settings.contentType === "gaming",
       ...(edits?.status ? { status: edits.status } : {}),
       edited: edits !== undefined,
       stale: editedAt !== undefined && (renderedAt === undefined || editedAt > renderedAt),
@@ -158,13 +160,17 @@ function createClipService(deps: ClipServiceDeps) {
       });
     }
 
+    // SPEC-085 R10: "project" drops the clip's own face reaction choice
+    const { facecamPlacement: _dropped, ...kept } = edits ?? {};
+    const base = patch.facecamPlacement === "project" ? kept : (edits ?? {});
     const updated: ClipEdits = {
-      ...(edits ?? {}),
+      ...base,
       schemaVersion: 1,
       ...(rangeChanged || edits?.start !== undefined ? { start, end } : {}),
       ...(words ? { words } : {}),
       ...(patch.captionStyle !== undefined ? { captionStyle: patch.captionStyle } : {}),
       ...(patch.layout !== undefined ? { layout: patch.layout } : {}),
+      ...(patch.facecamPlacement !== undefined && patch.facecamPlacement !== "project" ? { facecamPlacement: patch.facecamPlacement } : {}),
       ...(patch.status !== undefined ? { status: patch.status } : {}),
       updatedAt: now().toISOString(),
     };

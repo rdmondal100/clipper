@@ -18,7 +18,13 @@ const CONTENT_TYPE_NAMES: Record<ContentType, string> = {
   tutorial: "a tutorial",
   vlog: "a vlog",
   interview: "an interview",
+  gaming: "a gaming live stream",
   other: "",
+};
+
+// SPEC-085 R13: what makes a good gaming clip is the streamer's reaction, not the talk
+const CONTENT_TYPE_HINTS: Partial<Record<ContentType, string>> = {
+  gaming: "Favour big reactions, wins, fails and funny moments.\n",
 };
 
 // {{name}} placeholders; an unknown name is a bug in our own templates
@@ -42,7 +48,8 @@ type MapPromptInput = {
 
 function contentTypeLine(contentType: ContentType | undefined) {
   const name = contentType ? CONTENT_TYPE_NAMES[contentType] : "";
-  return name ? `The video is ${name}.\n` : "";
+  if (!name) return "";
+  return `The video is ${name}.\n${(contentType && CONTENT_TYPE_HINTS[contentType]) ?? ""}`;
 }
 
 // R4/R5: instructions in English, transcript in its own script

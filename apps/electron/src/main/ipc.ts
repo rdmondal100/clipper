@@ -28,6 +28,7 @@ type IpcServices = {
   hardware: () => Promise<HardwareProfile>;
   models: ModelDownloader; // SPEC-155 M5
   detectOllama: (baseUrl?: string) => Promise<OllamaStatus>;
+  frame: (sourcePath: string, at: number) => Promise<Result<{ dataUrl: string; width: number; height: number }>>; // SPEC-085 R12
   window: () => BrowserWindow | null;
   log: Logger;
 };
@@ -36,6 +37,7 @@ type Handlers = { [Key in InvokeChannel]: (request: RequestOf<Key>) => ResponseO
 
 // the channels whose response is a Result: failures go back as { ok: false } instead of a rejection (R2)
 const RESULT_CHANNELS = new Set<InvokeChannel>([
+  "media:frame",
   "project:create",
   "project:delete",
   "project:open-folder",
@@ -101,6 +103,7 @@ function createHandlers(services: IpcServices): Handlers {
       return path ? { path, name: basename(path) } : null;
     },
     "dialog:pick-folder": async () => (await showOpen({ properties: ["openDirectory", "createDirectory"] })) ?? null,
+    "media:frame": ({ sourcePath, at }) => services.frame(sourcePath, at),
     "project:list": () => projects.list(),
     "project:get": ({ id }) => projects.detail(id),
     "project:create": async (request) => {

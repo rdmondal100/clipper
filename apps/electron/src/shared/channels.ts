@@ -6,6 +6,7 @@ const INVOKE_CHANNELS = {
   "app:get-info": true,
   "dialog:pick-video": true,
   "dialog:pick-folder": true,
+  "media:frame": true,
   "project:list": true,
   "project:get": true,
   "project:create": true,

@@ -1,3 +1,4 @@
+import type { CaptionAnchor } from "@shared/facecam";
 import { LANGUAGES } from "@shared/languages";
 import type { LanguageCode } from "@shared/languages";
 import type { CaptionStyle } from "@shared/schemas";
@@ -11,7 +12,6 @@ const BORDER_EVENT_BOX = 4; // libass: one box around the whole event in BackCol
 const TRANSPARENT = "&HFF000000";
 const BOTTOM_CENTER = 2; // numpad alignment
 const TOP_CENTER = 8;
-const BELOW_FACECAM_Y = 680;
 const MIDDLE_CENTER = 5; // SPEC-080 split: on the seam between the two halves; MarginV is ignored
 const INDIC_EXTRA_SPACING = 0.15; // bn/hi matras need room above and below (Language notes)
 const WORD_JOINER = "⁠";
@@ -20,7 +20,7 @@ type AssOptions = {
   lang: LanguageCode;
   marginV: number; // caption safe bottom (SPEC-100 presets)
   marginSide: number;
-  position?: "bottom" | "seam" | "below-facecam"; // seam: SPEC-080 split layout, so captions never cover a face
+  position?: CaptionAnchor; // shared/facecam captionAnchor; absent: bottom at marginV
   style?: CaptionStyle; // R8; absent: the M1 look
 };
 
@@ -94,9 +94,10 @@ function writeAss(pages: Page[], options: AssOptions) {
   const { lang, marginV, marginSide } = options;
   const preset = options.style ?? CLEAN_CAPTION_STYLE;
   const fontSize = Math.round(preset.fontSize * LANGUAGES[lang].captionFontScale); // same visual size in every script
-  // SPEC-080 R14: under the facecam panel (top-aligned at y = 680), clear of game HUDs
-  const alignment = options.position === "seam" ? MIDDLE_CENTER : options.position === "below-facecam" ? TOP_CENTER : BOTTOM_CENTER;
-  const verticalMargin = options.position === "below-facecam" ? BELOW_FACECAM_Y : marginV;
+  // SPEC-080 R14 / SPEC-085 R7: the anchor keeps captions off faces, the cam panel and game HUDs
+  const anchor = options.position ?? { position: "bottom", marginV };
+  const alignment = anchor.position === "seam" ? MIDDLE_CENTER : anchor.position === "top" ? TOP_CENTER : BOTTOM_CENTER;
+  const verticalMargin = anchor.position === "top" ? anchor.y : anchor.position === "bottom" ? anchor.marginV : marginV;
   const font = LANGUAGES[lang].captionFont.family;
   const spacer = spacerPx(lang, fontSize);
   const separator = spacer > 0 ? `\\N${spacerLine(spacer, fontSize)}\\N` : "\\N";
