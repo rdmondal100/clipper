@@ -29,6 +29,19 @@ const ANTHROPIC = { id: "a1", kind: "anthropic" as const, model: "claude-sonnet-
 const GROQ = { id: "groq", kind: "openai-compatible-transcription" as const, label: "Groq", baseUrl: "https://api.groq.com/openai/v1", model: "whisper-large-v3" };
 
 describe("settings store (SPEC-155 R1–R6)", () => {
+  it("reads M3 rows without onboarding, saves it, and clears it with null (M5 R20)", async () => {
+    const m3Row = { ...defaultSettings() };
+    db.prepare("INSERT INTO settings (key, value) VALUES ('app', ?)").run(JSON.stringify(m3Row));
+    const settings = store();
+    expect(settings.get().onboarding).toBeUndefined();
+    const onboarding = { completedAt: "2026-11-29T10:00:00.000Z", languages: ["bn" as const, "en" as const] };
+    expect((await settings.update({ onboarding })).ok).toBe(true);
+    expect(settings.get().onboarding).toEqual(onboarding);
+    expect((await settings.update({ onboarding: null })).ok).toBe(true);
+    expect(settings.get().onboarding).toBeUndefined();
+    expect((await settings.update({ onboarding: { completedAt: "x", languages: [] } })).ok).toBe(false);
+  });
+
   it("gives the defaults on an empty database and after a damaged row", () => {
     expect(store().get()).toEqual(defaultSettings());
     db.prepare("INSERT INTO settings (key, value) VALUES ('app', '{not json')").run();

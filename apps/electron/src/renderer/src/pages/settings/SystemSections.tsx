@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { Cpu, LoaderCircle } from "lucide-react";
+import { Cpu, LoaderCircle, RotateCcw } from "lucide-react";
 import type { AppInfo, HardwareProfile } from "@shared/types";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { api } from "../../lib/api";
 import { strings } from "../../lib/strings";
+import { useSettingsStore } from "../../store/settingsStore";
 
 // SPEC-155 R10.4: what was detected and what it means (M3 only shows it)
 function PerformanceSection() {
@@ -46,6 +48,7 @@ function PerformanceSection() {
 // SPEC-155 R10.5
 function AboutSection() {
   const [info, setInfo] = useState<AppInfo>();
+  const update = useSettingsStore((store) => store.update);
 
   useEffect(() => {
     void api.invoke("app:get-info").then(setInfo);
@@ -65,6 +68,11 @@ function AboutSection() {
         <li>{strings.settings.version("Chromium", info.versions.chrome)}</li>
         <li>{strings.settings.version("Node", info.versions.node)}</li>
       </ul>
+      {/* SPEC-155 R20: clearing onboarding shows the setup again */}
+      <Button variant="outline" className="mt-3 self-start" onClick={() => void update({ onboarding: null })}>
+        <RotateCcw />
+        {strings.settings.runSetupAgain}
+      </Button>
     </div>
   );
 }

@@ -28,11 +28,16 @@ const INVOKE_CHANNELS = {
   "provider:clear-key": true,
   "provider:test": true,
   "hardware:get-profile": true,
+  "model:download": true,
+  "model:cancel-download": true,
+  "model:downloads": true,
+  "ollama:detect": true,
 } as const satisfies Record<InvokeChannel, true>;
 
 const PUSH_CHANNELS = {
   "job:changed": true,
   "job:progress": true,
+  "model:download-changed": true,
 } as const satisfies Record<PushChannel, true>;
 
 function isInvokeChannel(name: string): name is InvokeChannel {

@@ -1,3 +1,4 @@
+import { WHISPER_MODELS } from "@shared/languages";
 import { LanguageCodeSchema, ProjectSchema, SettingsPatchSchema } from "@shared/schemas";
 import type { InvokeChannel, RequestOf } from "@shared/types";
 import { z } from "zod";
@@ -44,6 +45,10 @@ const REQUEST_SCHEMAS: { [Key in InvokeChannel]: z.ZodType<RequestOf<Key>> | nul
   "provider:clear-key": z.object({ providerId: IdSchema }),
   "provider:test": z.object({ providerId: IdSchema }),
   "hardware:get-profile": null,
+  "model:download": z.object({ model: z.enum(WHISPER_MODELS) }),
+  "model:cancel-download": z.object({ model: z.enum(WHISPER_MODELS) }),
+  "model:downloads": null,
+  "ollama:detect": z.object({ baseUrl: z.url().max(500).optional() }),
 };
 
 type Parsed<Key extends InvokeChannel> = { ok: true; request: RequestOf<Key> } | { ok: false; message: string };

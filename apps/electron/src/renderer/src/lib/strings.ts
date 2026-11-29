@@ -226,8 +226,58 @@ const strings = {
     },
     detecting: "Checking this PC…",
 
+    runSetupAgain: "Run setup again",
     aboutVersions: "Versions",
     version: (name: string, value: string) => `${name} ${value}`,
+  },
+
+  // SPEC-155 M5: whisper model downloads
+  models: {
+    download: (size: string) => `Download (${size})`,
+    installed: "Installed",
+    cancel: "Cancel download",
+    verifying: "Checking the download…",
+    progress: (received: string, total: string) => `${received} of ${total}`,
+    cancelled: "Download paused. Download again to continue where it stopped.",
+    slowHere: "This PC has no strong GPU, so this model is slow here. A cloud transcription provider (Settings › Transcription) is faster.",
+  },
+
+  // SPEC-155 R20–R21: first-run setup
+  onboarding: {
+    title: "Set up Clipper",
+    step: (current: number, total: number) => `Step ${current} of ${total}`,
+    back: "Back",
+    next: "Next",
+    skip: "Skip setup",
+    pc: { title: "Your PC", body: "Clipper picks models that fit this computer." },
+    languages: { title: "Languages", body: "Which languages do you make videos in? You can still pick any language for each project.", atLeastOne: "Choose at least one language." },
+    transcription: {
+      title: "Transcription",
+      body: "Clipper turns speech into text on this PC with a free whisper model. Download the recommended one for your languages.",
+      usedFor: (languages: string) => `Recommended for ${languages}`,
+    },
+    ai: {
+      title: "AI for finding clips",
+      body: "An AI model reads the transcript and picks the best moments. Ollama runs it free on this PC.",
+      checking: "Looking for Ollama…",
+      found: "Ollama is running on this PC.",
+      pickModel: "Model",
+      use: "Use this model",
+      inUse: (name: string) => `Set up: ${name}`,
+      notRunning: "Ollama isn't running on this PC.",
+      noModels: "Ollama is running but has no models yet.",
+      install: "Install Ollama from ollama.com/download, start it, then run this in a terminal:",
+      checkAgain: "Check again",
+      useCloud: "Use a cloud provider instead",
+    },
+    done: {
+      title: "All set",
+      body: "Drop a long video on the projects page to make your first clips.",
+      languages: (names: string) => `Languages: ${names}`,
+      transcription: (ready: number, total: number) => `Whisper models ready: ${ready} of ${total}`,
+      ai: (name?: string) => (name ? `AI for finding clips: ${name}` : "AI for finding clips: not set up yet (Settings › AI for finding clips)"),
+      start: "Start making clips",
+    },
   },
 
   // SPEC-110 R8, shown next to each LLM provider (decided by providerPrivacy in @shared/providers)

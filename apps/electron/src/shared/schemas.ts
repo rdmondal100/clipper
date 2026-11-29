@@ -389,6 +389,8 @@ const OutputDefaultsSchema = z
   })
   .refine((defaults) => defaults.minSec < defaults.maxSec, { message: "The shortest clip length must be less than the longest", path: ["minSec"] });
 
+const OnboardingSchema = z.object({ completedAt: z.string().min(1), languages: z.array(LanguageCodeSchema).min(1) });
+
 const AppSettingsSchema = z.object({
   schemaVersion: z.literal(1),
   projectsRoot: z.string().min(1).optional(),
@@ -399,6 +401,7 @@ const AppSettingsSchema = z.object({
   }),
   defaults: OutputDefaultsSchema,
   lastLanguage: LanguageCodeSchema.optional(),
+  onboarding: OnboardingSchema.optional(), // SPEC-155 R20: missing until setup is finished or skipped
 });
 
 // SPEC-155 R2: what settings:update accepts; a section replaces the stored one, null clears projectsRoot
@@ -408,6 +411,7 @@ const SettingsPatchSchema = z.object({
   transcription: AppSettingsSchema.shape.transcription.optional(),
   defaults: OutputDefaultsSchema.optional(),
   lastLanguage: LanguageCodeSchema.optional(),
+  onboarding: OnboardingSchema.nullable().optional(), // null: run setup again
 });
 
 // SPEC-110 R5: what keys.bin holds once decrypted

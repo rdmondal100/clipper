@@ -6,6 +6,8 @@ import { parseRequest } from "./ipcSchemas";
 import type { ClipService } from "./clips/service";
 import type { JobQueue } from "./jobs";
 import { resolveProjectFile } from "./mediaPath";
+import type { ModelDownloader } from "./models";
+import type { OllamaStatus } from "./ai/ollama";
 import type { Logger } from "./pipeline/log";
 import type { ProjectService } from "./projects";
 import type { KeyStore, SettingsStore } from "./settings";
@@ -24,6 +26,8 @@ type IpcServices = {
   preflight: (language: LanguageCode) => Promise<string[]>;
   testProvider: (providerId: string) => Promise<Result<{ report: ConnectionReport }>>;
   hardware: () => Promise<HardwareProfile>;
+  models: ModelDownloader; // SPEC-155 M5
+  detectOllama: (baseUrl?: string) => Promise<OllamaStatus>;
   window: () => BrowserWindow | null;
   log: Logger;
 };
@@ -48,6 +52,8 @@ const RESULT_CHANNELS = new Set<InvokeChannel>([
   "provider:set-key",
   "provider:clear-key",
   "provider:test",
+  "model:download",
+  "model:cancel-download",
 ]);
 
 const VIDEO_EXTENSIONS = ["mp4", "mov", "mkv", "webm", "avi", "m4v", "wmv", "flv", "ts", "mts", "m2ts", "3gp"];
@@ -147,6 +153,16 @@ function createHandlers(services: IpcServices): Handlers {
     },
     "provider:test": ({ providerId }) => services.testProvider(providerId),
     "hardware:get-profile": () => services.hardware(),
+    "model:download": ({ model }) => {
+      void services.models.start(model); // R17: the outcome arrives as model:download-changed
+      return { ok: true };
+    },
+    "model:cancel-download": ({ model }) => {
+      services.models.cancel(model);
+      return { ok: true };
+    },
+    "model:downloads": () => services.models.states(),
+    "ollama:detect": ({ baseUrl }) => services.detectOllama(baseUrl),
   };
 }
 

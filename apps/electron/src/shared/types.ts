@@ -1,6 +1,7 @@
 // shared by main, preload and renderer: every IPC channel and the data it carries (SPEC-130)
 import type { LanguageCode, WhisperModel } from "./languages";
 import type { Privacy } from "./providers";
+import type { ModelDownloadState } from "./whisperModels";
 import type { AppSettings, CaptionStyle, Clip, CloudTranscriptionConfig, LlmProviderConfig, PresetId, Project, Reframe, SettingsPatch, StageName, TranscriptionChoice, Word } from "./schemas";
 
 type AppInfo = {
@@ -171,12 +172,17 @@ type EventPayloadMapping = {
   "provider:clear-key": { request: { providerId: string }; response: Result };
   "provider:test": { request: { providerId: string }; response: Result<{ report: ConnectionReport }> };
   "hardware:get-profile": { request: void; response: HardwareProfile };
+  "model:download": { request: { model: WhisperModel }; response: Result }; // SPEC-155 M5: progress comes by push
+  "model:cancel-download": { request: { model: WhisperModel }; response: Result };
+  "model:downloads": { request: void; response: ModelDownloadState[] };
+  "ollama:detect": { request: { baseUrl?: string }; response: { running: boolean; models: string[] } };
 };
 
 // main → renderer pushes (SPEC-120 R8)
 type EventPushMapping = {
   "job:changed": Job;
   "job:progress": JobProgress;
+  "model:download-changed": ModelDownloadState; // SPEC-155 R17
 };
 
 type InvokeChannel = keyof EventPayloadMapping;

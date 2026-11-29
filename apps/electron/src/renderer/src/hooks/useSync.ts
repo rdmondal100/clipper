@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { api } from "../lib/api";
 import { useJobsStore } from "../store/jobsStore";
+import { useModelsStore } from "../store/modelsStore";
 import { useProjectsStore } from "../store/projectsStore";
 import { useSettingsStore } from "../store/settingsStore";
 
@@ -13,6 +14,7 @@ function useSync() {
     void api.invoke("job:list").then(jobs.setAll);
     void useProjectsStore.getState().refresh();
     void useSettingsStore.getState().refresh();
+    void api.invoke("model:downloads").then(useModelsStore.getState().setAll);
 
     const offChanged = api.on("job:changed", (job) => {
       useJobsStore.getState().upsert(job);
@@ -20,9 +22,15 @@ function useSync() {
       if (FINISHED.has(job.status)) void useProjectsStore.getState().refresh();
     });
     const offProgress = api.on("job:progress", (update) => useJobsStore.getState().progress(update));
+    // SPEC-155 R17: a finished download shows up as an installed model
+    const offModel = api.on("model:download-changed", (state) => {
+      useModelsStore.getState().upsert(state);
+      if (state.status === "done") void useSettingsStore.getState().refresh();
+    });
     return () => {
       offChanged();
       offProgress();
+      offModel();
     };
   }, []);
 }

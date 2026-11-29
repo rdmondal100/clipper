@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Done (M3 part); M5 part (onboarding, model downloads) Draft |
+| **Status** | Done (M3 part); M5 part (onboarding, model downloads) Done |
 | **Milestone** | M3 (settings, profiles), M5 (onboarding, model downloads) |
 | **Depends on** | SPEC-100 (encoders), SPEC-110, SPEC-120 (settings table), SPEC-170; SPEC-180 (final default models) |
 | **Code** | `src/main/settings/` (`store.ts`, `view.ts`), `src/main/hardware/` (`profile.ts`, `detect.ts`), `src/renderer/src/pages/settings/` |
@@ -164,15 +164,146 @@ names are shown in their own script with `lang` set.
   page text nor `settings:get` contains the key (`keys.bin` holds it encrypted). Test connection
   was not run against Anthropic (it would send the dummy key out).
 
-## Onboarding (M5, Draft)
+## Onboarding and model downloads (M5)
 
-Hardware check → recommended profile → choose languages you create in (bn/en/hi, multi-select) →
-download the recommended Whisper model (resumable, checksum verified) → detect Ollama
-(`GET <baseUrl>/api/tags`); if missing, explain and offer the cloud option → test connection →
-done.
+Approved by the agent on 2026-11-29 (ownership change, roadmap). Code: `src/main/models/`
+(downloader), `src/main/ai/ollama.ts` (detection), `src/shared/whisperModels.ts` (catalog and
+provisional recommendations), `src/renderer/src/pages/onboarding/`,
+`src/renderer/src/components/ModelDownload.tsx`.
+
+### Model catalog (`src/shared/whisperModels.ts`)
+
+The official whisper.cpp files on Hugging Face
+(`https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-<model>.bin`). Size and SHA-256
+are the LFS values from `https://huggingface.co/api/models/ggerganov/whisper.cpp/tree/main`
+(read 2026-11-29):
+
+| Model | Bytes | SHA-256 |
+|---|---|---|
+| base | 147951465 | 60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe |
+| small | 487601967 | 1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b |
+| medium | 1533763059 | 6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208 |
+| large-v3-turbo | 1624555275 | 1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69 |
+| large-v3 | 3095033483 | 64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2 |
+
+### Rules (M5)
+
+**Downloads** (`createModelDownloader({ modelsDir, fetch, freeBytes, onChange })`, no `electron`)
+
+- R12. A download writes `ggml-<model>.bin.part` in the models folder and renames it to
+  `ggml-<model>.bin` only after the size and SHA-256 match the catalog. The final file never
+  exists half-written.
+- R13. Resume: an existing `.part` is continued with `Range: bytes=<size>-`. A `206` answer is
+  appended; a `200` answer (the server ignored the range) restarts from zero. A `.part` as large as
+  or larger than the catalog size is deleted and restarted.
+- R14. The hash is computed while the bytes arrive (an existing `.part` is hashed first), so the
+  file isn't read twice. A wrong size or hash deletes the `.part` and fails with "The download was
+  damaged. Try again."
+- R15. Before any request, free space on the models drive must be at least the bytes still to
+  fetch plus 200 MB; otherwise it fails with "Not enough free space: <model> needs <n> GB more."
+- R16. One download per model at a time: a second start for a running model starts nothing.
+  `cancel(model)` aborts and keeps the `.part`, so the next start resumes.
+- R17. State goes out through `onChange` as `ModelDownloadState`:
+  `{ model, status: "downloading", receivedBytes, totalBytes } | { model, status: "verifying" } |
+  { model, status: "done" } | { model, status: "failed", message } | { model, status: "cancelled" }`.
+  `downloading` updates are throttled to at most 4 per second. A network error fails with
+  "Couldn't download <model>: <reason>. Check your internet connection and try again; it continues
+  where it stopped."
+- R18. Downloads run in main: streaming network I/O and hashing chunk by chunk never block the
+  event loop for long. The job worker is for media work only.
+
+**Ollama detection** (`detectOllama(baseUrl, { fetch, signal })` in `ai/ollama.ts`)
+
+- R19. `GET <baseUrl>/api/tags` with a 3 s timeout. `{ running: true, models: string[] }` from the
+  answer parsed with Zod, or `{ running: false, models: [] }` on any error or invalid answer.
+
+**IPC (SPEC-130)**
+
+| Channel | Request | Response |
+|---|---|---|
+| `model:download` | `{ model }` | `Result` (started; progress comes by push) |
+| `model:cancel-download` | `{ model }` | `Result` |
+| `model:downloads` | — | `ModelDownloadState[]` (the latest state per model this run) |
+| `ollama:detect` | `{ baseUrl? }` (default `http://localhost:11434`) | `{ running: boolean; models: string[] }` |
+| push `model:download-changed` | | `ModelDownloadState` |
+
+When a download is done the renderer refreshes `settings:get`, which re-reads the models folder.
+
+**Settings**: `AppSettings` gains `onboarding?: { completedAt: string; languages: LanguageCode[] }`
+(optional, so rows stored by M3 still parse); `SettingsPatch` accepts it.
+
+**Onboarding (renderer)**
+
+- R20. Shown instead of the projects page while `settings.onboarding` is missing. Every step has
+  **Back**, **Next** and **Skip setup**; skipping or finishing saves `onboarding` and opens the
+  projects page. Settings › About has **Run setup again**.
+- R21. Steps:
+  1. *Your PC*: the detected profile, GPUs, RAM, threads and reasons (R8/R9).
+  2. *Languages*: multi-select bn/en/hi (native names, `lang` set), pre-selected `lastLanguage` or
+     English; at least one.
+  3. *Transcription*: one row per distinct recommended model of the chosen languages (registry
+     `recommendedWhisperModel`), with its size and "Installed" or a **Download** button with
+     progress, cancel and the error. On the lite profile a model over 1 GB also says "This PC has
+     no strong GPU, so this model is slow here. A cloud transcription provider (Settings ›
+     Transcription) is faster."
+  4. *AI for finding clips*: runs `ollama:detect`. Running → its models to pick from (the profile's
+     model pre-selected when installed, else the first); **Use this model** adds an Ollama provider
+     (`contextTokens` 8192), makes it active, and offers **Test connection** with the report. Not
+     running, or no models → how to install (`https://ollama.com/download`) and the command
+     `ollama pull <profile model>`, **Check again**, and **Use a cloud provider instead**, which
+     finishes setup and opens Settings › AI for finding clips. An active provider that already
+     exists is shown as set up.
+  5. *Done*: a short summary and **Start making clips**.
+- R22. Provisional Ollama model per profile until SPEC-180: lite `qwen3:4b`, balanced `qwen3:8b`,
+  power `gemma3:12b` (`RECOMMENDED_OLLAMA_MODEL`).
+- R23. Settings › Transcription: a missing local model gets the same **Download** control under
+  "Put ggml-`<model>`.bin in `<modelsDir>`".
+
+### Acceptance criteria (M5)
+
+- [x] A fresh download writes `.part`, verifies, renames; progress is throttled
+      (`download.test.ts`, fake fetch).
+- [x] Resume: a `.part` sends `Range` and a `206` is appended; a `200` restarts; an oversized
+      `.part` restarts.
+- [x] A wrong hash or size deletes the `.part`, fails with the damaged message, leaves no final file.
+- [x] Not enough free space fails before any request.
+- [x] Cancel keeps the `.part`; a second start of a running model starts nothing.
+- [x] A network error's message says it continues where it stopped.
+- [x] `detectOllama`: models from a valid answer; `running: false` on a refused connection, an
+      invalid answer and a timeout (`ollama.test.ts`).
+- [x] Rows without `onboarding` still parse; a patch saves `onboarding`.
+- [x] Every new channel is in `channels.ts`, `ipcSchemas.ts` and `ipc.ts` (typecheck enforces it).
+- [x] The catalog's SHA-256 matches a model file already on the build PC.
+- [x] Manual: the built app shows onboarding on a fresh profile, downloads a model with progress,
+      detects Ollama (or its absence), and doesn't show onboarding again.
+
+### Implementation notes (M5)
+
+- Main: `models/download.ts` (R12–R17; `pipeline` from `Readable.fromWeb(response.body)` through a
+  hashing/progress `Transform` into the `.part`), `ai/ollama.ts` (R19), wired in `index.ts` with
+  the global `fetch` and `statfs` for free space. `models/` is added to the no-Electron guard test.
+  No new dependencies.
+- `settings:update` takes `onboarding: null` to clear it (**Run setup again**), the same way
+  `projectsRoot: null` resets the folder.
+- `model:download` returns as soon as the download starts; the renderer mirrors
+  `model:download-changed` in `store/modelsStore.ts` (loaded with `model:downloads` in `useSync`)
+  and refreshes `settings:get` when one is done.
+- Renderer: `pages/onboarding/OnboardingPage.tsx` (rendered by `App` instead of the shell while
+  `settings.onboarding` is missing), `pages/onboarding/plan.ts` (pure: models per language, the lite
+  warning, the preferred Ollama model; tested with bn/en/hi), `components/ModelDownload.tsx` (also
+  in Settings › Transcription). Language checkboxes use a functional state update: two quick
+  clicks in the same tick used to overwrite each other (found in the app check).
+- In dev the models folder is `resources/models` (packaged: `<userData>/models`).
+- Checked 2026-11-29: SHA-256 of the local `ggml-base.bin` and `ggml-small.bin` match the catalog.
+  A real download of `base` from Hugging Face with the downloader, cancelled at 40 MB and started
+  again, resumed with `Range` and verified. Built app over CDP with a fresh `--user-data-dir`:
+  onboarding showed, Lite profile with reasons, all three languages → `small` (en) and
+  `large-v3-turbo` (bn, hi) both "Installed" with the lite warning on turbo, Ollama detected with
+  its models, **Use this model** set it active, Done summary correct, a reload went to Projects,
+  **Run setup again** brought setup back. Test connection was not run in the wizard (slow on CPU;
+  same component as Settings, already checked in M3).
 
 ## Open questions
 
 - Which local LLMs to recommend per profile and language (from SPEC-180 results).
-- Model download source and checksums (official whisper.cpp model files; record URLs + SHA-256).
 - VRAM for AMD/Intel GPUs: DXGI needs native code; revisit if the Lite profile is wrong too often.

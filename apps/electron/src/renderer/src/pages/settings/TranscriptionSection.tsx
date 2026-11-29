@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ErrorAlert } from "../../components/ErrorAlert";
+import { ModelDownload } from "../../components/ModelDownload";
 import { api } from "../../lib/api";
 import { strings } from "../../lib/strings";
 import { useSettingsStore } from "../../store/settingsStore";
@@ -167,7 +168,12 @@ function TranscriptionSection({ view }: { view: SettingsView }) {
                     ) : null}
                   </SelectContent>
                 </Select>
-                {missing ? <p className="text-xs text-amber-700 dark:text-amber-400">{strings.settings.missingModel(choice.model, view.modelsDir)}</p> : null}
+                {missing ? (
+                  <>
+                    <p className="text-xs text-amber-700 dark:text-amber-400">{strings.settings.missingModel(choice.model, view.modelsDir)}</p>
+                    <ModelDownload model={choice.model} installed={false} />
+                  </>
+                ) : null}
               </div>
             </div>
           );

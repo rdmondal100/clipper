@@ -1,11 +1,15 @@
 import { existsSync } from "node:fs";
+import { statfs } from "node:fs/promises";
 import { join } from "node:path";
 import { app, BrowserWindow, dialog, nativeImage, safeStorage, shell } from "electron";
 import type { CaptionStylesFile, Preset } from "@shared/schemas";
+import { OLLAMA_DEFAULT_URL } from "@shared/whisperModels";
 import { ipcBroadcast } from "./utils/ipc";
 import { openDatabase } from "./db";
 import type { Database } from "./db";
+import { detectOllama } from "./ai/ollama";
 import { hardwareProfile } from "./hardware";
+import { createModelDownloader } from "./models";
 import { createClipService, safeFolderName } from "./clips/service";
 import { registerIpc } from "./ipc";
 import { createAppJobs, preflight } from "./jobs";
@@ -101,6 +105,16 @@ async function start() {
       preflight(language, { settings: settings.get(), bins, modelsDir: modelsDir(), exists: existsSync, hasKey: async (id) => (await keys.get(id)) !== undefined }),
     testProvider: (providerId) => testProvider(providerId, { settings: settings.get(), keys, signal: AbortSignal.timeout(TEST_CONNECTION_TIMEOUT_MS) }),
     hardware: () => hardwareProfile(bins.ffmpeg),
+    models: createModelDownloader({
+      modelsDir: modelsDir(),
+      fetch,
+      freeBytes: async (folder) => {
+        const stats = await statfs(folder);
+        return stats.bavail * stats.bsize;
+      },
+      onChange: (state) => ipcBroadcast("model:download-changed", state),
+    }),
+    detectOllama: (baseUrl) => detectOllama(baseUrl ?? OLLAMA_DEFAULT_URL),
     window: getMainWindow,
     log,
   });

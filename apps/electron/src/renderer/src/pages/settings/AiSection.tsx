@@ -320,4 +320,4 @@ function AiSection({ view }: { view: SettingsView }) {
   );
 }
 
-export { AiSection };
+export { AiSection, TestReport };

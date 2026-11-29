@@ -65,10 +65,13 @@ function createSettingsStore(deps: SettingsStoreDeps) {
 
   async function update(patch: SettingsPatch): Promise<Result<{ settings: AppSettings }>> {
     const before = get();
-    const { projectsRoot, ...sections } = patch;
+    const { projectsRoot, onboarding, ...sections } = patch;
     const merged: Record<string, unknown> = { ...before, ...sections };
-    if (projectsRoot === null) delete merged.projectsRoot;
-    else if (projectsRoot !== undefined) merged.projectsRoot = projectsRoot;
+    // null clears an optional field: projectsRoot back to the default, onboarding to run setup again
+    for (const [field, value] of [["projectsRoot", projectsRoot], ["onboarding", onboarding]] as const) {
+      if (value === null) delete merged[field];
+      else if (value !== undefined) merged[field] = value;
+    }
 
     const parsed = AppSettingsSchema.safeParse(merged);
     if (!parsed.success) return { ok: false, message: z.prettifyError(parsed.error) };
