@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "id": "en-001",
+      "language": "en",
+      "fixture": "monologue",
+      "llm": "--llm ollama:gemma3:12b",
+      "clipId": "c03"
+    },
+    {
+      "id": "en-002",
+      "language": "en",
+      "fixture": "monologue",
+      "llm": "--llm ollama:gemma3:12b",
+      "clipId": "c01"
+    },
+    {
+      "id": "en-003",
+      "language": "en",
+      "fixture": "lecture-music",
+      "llm": "--llm ollama:llama3.1:8b",
+      "clipId": "c02"
+    },
+    {
+      "id": "en-004",
+      "language": "en",
+      "fixture": "noisy",
+      "llm": "--llm ollama:gemma3:12b",
+      "clipId": "c03"
+    },
+    {
+      "id": "en-005",
+      "language": "en",
+      "fixture": "noisy",
+      "llm": "--llm ollama:gemma3:12b",
+      "clipId": "c01"
+    },
+    {
+      "id": "en-006",
+      "language": "en",
+      "fixture": "noisy",
+      "llm": "--llm ollama:llama3.1:8b",
+      "clipId": "c01"
+    },
+    {
+      "id": "en-007",
+      "language": "en",
+      "fixture": "lecture-music",
+      "llm": "--llm ollama:gemma3:12b",
+      "clipId": "c02"
+    },
+    {
+      "id": "en-008",
+      "language": "en",
+      "fixture": "podcast",
+      "llm": "--llm ollama:llama3.1:8b",
+      "clipId": "c01"
+    },
+    {
+      "id": "en-009",
+      "language": "en",
+      "fixture": "lecture-music",
+      "llm": "--llm ollama:gemma3:12b",
+      "clipId": "c01"
+    },
+    {
+      "id": "en-010",
+      "language": "en",
+      "fixture": "noisy",
+      "llm": "--llm ollama:gemma3:12b",
+      "clipId": "c02"
+    },
+    {
+      "id": "en-011",
+      "language": "en",
+      "fixture": "podcast",
+      "llm": "--llm ollama:gemma3:12b",
+      "clipId": "c01"
+    },
+    {
+      "id": "en-012",
+      "language": "en",
+      "fixture": "lecture-music",
+      "llm": "--llm ollama:llama3.1:8b",
+      "clipId": "c01"
+    },
+    {
+      "id": "en-013",
+      "language": "en",
+      "fixture": "monologue",
+      "llm": "--llm ollama:llama3.1:8b",
+      "clipId": "c01"
+    },
+    {
+      "id": "en-014",
+      "language": "en",
+      "fixture": "monologue",
+      "llm": "--llm ollama:llama3.1:8b",
+      "clipId": "c02"
+    },
+    {
+      "id": "en-015",
+      "language": "en",
+      "fixture": "podcast",
+      "llm": "--llm ollama:qwen3:8b",
+      "clipId": "c01"
+    },
+    {
+      "id": "en-016",
+      "language": "en",
+      "fixture": "monologue",
+      "llm": "--llm ollama:qwen3:8b",
+      "clipId": "c01"
+    },
+    {
+      "id": "en-017",
+      "language": "en",
+      "fixture": "monologue",
+      "llm": "--llm ollama:llama3.1:8b",
+      "clipId": "c03"
+    },
+    {
+      "id": "en-018",
+      "language": "en",
+      "fixture": "monologue",
+      "llm": "--llm ollama:gemma3:12b",
+      "clipId": "c02"
+    }
+  ]
+}

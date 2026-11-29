@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "llms": [
+    {
+      "label": "--llm ollama:qwen3:8b",
+      "slug": "l1-llm-ollama-qwen3-8b",
+      "languageCheck": {
+        "bn": "pass",
+        "en": "pass",
+        "hi": "pass"
+      }
+    },
+    {
+      "label": "--llm ollama:llama3.1:8b",
+      "slug": "l2-llm-ollama-llama3-1-8b",
+      "languageCheck": {
+        "bn": "pass",
+        "en": "pass",
+        "hi": "pass"
+      }
+    },
+    {
+      "label": "--llm ollama:gemma3:12b",
+      "slug": "l3-llm-ollama-gemma3-12b",
+      "languageCheck": {
+        "bn": "pass",
+        "en": "pass",
+        "hi": "pass"
+      }
+    }
+  ],
+  "runs": [
+    {
+      "language": "en",
+      "fixture": "monologue",
+      "llm": "--llm ollama:qwen3:8b",
+      "clips": 1
+    },
+    {
+      "language": "en",
+      "fixture": "monologue",
+      "llm": "--llm ollama:llama3.1:8b",
+      "clips": 3
+    },
+    {
+      "language": "en",
+      "fixture": "monologue",
+      "llm": "--llm ollama:gemma3:12b",
+      "clips": 3
+    },
+    {
+      "language": "en",
+      "fixture": "podcast",
+      "llm": "--llm ollama:qwen3:8b",
+      "clips": 1
+    },
+    {
+      "language": "en",
+      "fixture": "podcast",
+      "llm": "--llm ollama:llama3.1:8b",
+      "clips": 1
+    },
+    {
+      "language": "en",
+      "fixture": "podcast",
+      "llm": "--llm ollama:gemma3:12b",
+      "clips": 1
+    },
+    {
+      "language": "en",
+      "fixture": "noisy",
+      "llm": "--llm ollama:qwen3:8b",
+      "clips": 0
+    },
+    {
+      "language": "en",
+      "fixture": "noisy",
+      "llm": "--llm ollama:llama3.1:8b",
+      "clips": 1
+    },
+    {
+      "language": "en",
+      "fixture": "noisy",
+      "llm": "--llm ollama:gemma3:12b",
+      "clips": 3
+    },
+    {
+      "language": "en",
+      "fixture": "code-mixed",
+      "llm": "--llm ollama:qwen3:8b",
+      "clips": 0
+    },
+    {
+      "language": "en",
+      "fixture": "code-mixed",
+      "llm": "--llm ollama:llama3.1:8b",
+      "clips": 0
+    },
+    {
+      "language": "en",
+      "fixture": "code-mixed",
+      "llm": "--llm ollama:gemma3:12b",
+      "clips": 0
+    },
+    {
+      "language": "en",
+      "fixture": "lecture-music",
+      "llm": "--llm ollama:qwen3:8b",
+      "clips": 0
+    },
+    {
+      "language": "en",
+      "fixture": "lecture-music",
+      "llm": "--llm ollama:llama3.1:8b",
+      "clips": 2
+    },
+    {
+      "language": "en",
+      "fixture": "lecture-music",
+      "llm": "--llm ollama:gemma3:12b",
+      "clips": 2
+    }
+  ]
+}

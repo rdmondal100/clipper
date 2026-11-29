@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress: tooling Done; fixtures, runs, ratings and ADR-0007 wait for the owner (see Implementation notes) |
+| **Status** | Paused: tooling, fixtures and the en transcription run Done; the remaining runs, clip ratings and ADR-0007 will be done manually by the owner later (2026-11-29) |
 | **Milestone** | M1.5 |
 | **Depends on** | M1 complete (SPEC-030 … SPEC-110) |
 | **Code** | `apps/electron/scripts/eval-transcripts.ts`, `eval-clips.ts`, `scripts/eval/`, `fixtures/eval/` |
@@ -179,3 +179,7 @@ The scripts drive the same pipeline as `npm run clip` (SPEC-160), so what is mea
   speech level (`normalizeSpeech` in `scripts/fixtures/wav.ts`, peaks capped at -1 dBFS). Timing is
   unchanged, so the references are identical. Delete `fixtures/eval/runs/` after a rebuild: the eval
   reuses each fixture's ingest.
+- **Paused (2026-11-29, owner).** The en clip run was stopped by low memory: Ollama kept all three
+  models loaded (~21 GB). Before any rerun set `OLLAMA_MAX_LOADED_MODELS=1`. Partial signs: qwen3:8b
+  found no clips on en/noisy and en/code-mixed; llama3.1:8b none on en/code-mixed. The owner will run
+  the remaining tests by hand later.
