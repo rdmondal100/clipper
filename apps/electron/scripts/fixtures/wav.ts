@@ -42,4 +42,37 @@ function decodeMonoWav(file: Buffer) {
   throw new Error("WAV has no data chunk");
 }
 
-export { decodeMonoWav };
+const FRAME = 320; // 20 ms at 16 kHz
+const SPEECH_RANGE_DB = 30; // frames this far below the loudest one count as pauses, not speech
+const PEAK_LIMIT = 32767 * 10 ** (-1 / 20); // -1 dBFS
+
+function dbfs(rms: number) {
+  return rms > 0 ? 20 * Math.log10(rms / 32768) : -Infinity;
+}
+
+// speech level: RMS over the frames that carry speech, so pauses don't drag it down
+function speechLevel(samples: Int16Array) {
+  const frames: number[] = [];
+  for (let start = 0; start + FRAME <= samples.length; start += FRAME) {
+    let sum = 0;
+    for (let index = start; index < start + FRAME; index += 1) sum += samples[index]! ** 2;
+    frames.push(sum / FRAME);
+  }
+  const loudest = Math.max(0, ...frames);
+  if (loudest === 0) return -Infinity;
+  const floor = loudest * 10 ** (-SPEECH_RANGE_DB / 10);
+  const speech = frames.filter((power) => power >= floor);
+  return dbfs(Math.sqrt(speech.reduce((sum, power) => sum + power, 0) / speech.length));
+}
+
+// FLEURS levels vary by ~40 dB between recordings; one speaker in one video should not
+function normalizeSpeech(samples: Int16Array, targetDbfs: number) {
+  const level = speechLevel(samples);
+  if (!Number.isFinite(level)) return samples;
+  let peak = 0;
+  for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+  const gain = Math.min(10 ** ((targetDbfs - level) / 20), PEAK_LIMIT / peak);
+  return samples.map((sample) => Math.round(sample * gain));
+}
+
+export { decodeMonoWav, normalizeSpeech, speechLevel };

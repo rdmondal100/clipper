@@ -15,7 +15,7 @@ import { seededRandom } from "./eval/ratings";
 import { parseFleursTsv, planFixtures, referenceFile, SAMPLE_RATE } from "./fixtures/plan";
 import type { FixturePlan, FleursRow } from "./fixtures/plan";
 import { fixtureFfmpegArgs, hasVoice, renderTrack } from "./fixtures/render";
-import { decodeMonoWav } from "./fixtures/wav";
+import { decodeMonoWav, normalizeSpeech } from "./fixtures/wav";
 
 const run = promisify(execFile);
 const appDir = resolve(import.meta.dirname, "..");
@@ -23,6 +23,7 @@ const FLEURS: Record<LanguageCode, string> = { bn: "bn_in", en: "en_us", hi: "hi
 // what each language's code-mixed fixture mixes in
 const OTHER: Record<LanguageCode, LanguageCode> = { bn: "en", en: "hi", hi: "en" };
 const SEED = 180; // same seed, same fixtures
+const SPEECH_DBFS = -20; // every sentence at one level, like one recording session
 
 const { values } = parseArgs({ options: { from: { type: "string" } } });
 if (!values.from) {
@@ -55,7 +56,7 @@ async function audioIndex(code: string) {
 async function readSamples(path: string) {
   const { sampleRate, samples } = decodeMonoWav(await readFile(path));
   if (sampleRate !== SAMPLE_RATE) throw new Error(`${path}: expected ${SAMPLE_RATE} Hz, got ${sampleRate}`);
-  return samples;
+  return normalizeSpeech(samples, SPEECH_DBFS);
 }
 
 async function writeTrack(path: string, samples: Int16Array) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeMonoWav } from "./wav";
+import { decodeMonoWav, normalizeSpeech, speechLevel } from "./wav";
 
 function wav(tag: number, bits: number, data: Buffer, channels = 1) {
   const fmt = Buffer.alloc(24);
@@ -40,5 +40,34 @@ describe("decodeMonoWav", () => {
     expect(() => decodeMonoWav(wav(1, 16, Buffer.alloc(4), 2))).toThrow(/mono/);
     expect(() => decodeMonoWav(wav(1, 24, Buffer.alloc(6)))).toThrow(/unsupported/);
     expect(() => decodeMonoWav(Buffer.from("nope"))).toThrow(/not a WAV/);
+  });
+});
+
+function sine(seconds: number, amplitude: number) {
+  return Int16Array.from({ length: seconds * 16000 }, (_value, index) => Math.round(amplitude * Math.sin((2 * Math.PI * 220 * index) / 16000)));
+}
+
+describe("normalizeSpeech", () => {
+  it("brings quiet speech up to the target level", () => {
+    const quiet = sine(1, 32768 * 10 ** (-60 / 20) * Math.SQRT2); // -60 dBFS RMS
+    expect(speechLevel(quiet)).toBeCloseTo(-60, 0);
+    expect(speechLevel(normalizeSpeech(quiet, -20))).toBeCloseTo(-20, 0);
+  });
+
+  it("ignores pauses when measuring the level", () => {
+    const withPause = new Int16Array(32000);
+    withPause.set(sine(1, 3000));
+    expect(speechLevel(withPause)).toBeCloseTo(speechLevel(sine(1, 3000)), 1);
+  });
+
+  it("never pushes a peak past -1 dBFS", () => {
+    const spiky = sine(1, 300);
+    spiky[100] = 30000;
+    const out = normalizeSpeech(spiky, -10);
+    expect(Math.max(...out.map(Math.abs))).toBeLessThanOrEqual(Math.round(32767 * 10 ** (-1 / 20)));
+  });
+
+  it("leaves silence alone", () => {
+    expect(normalizeSpeech(new Int16Array(800), -20)).toEqual(new Int16Array(800));
   });
 });

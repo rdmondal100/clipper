@@ -173,3 +173,9 @@ The scripts drive the same pipeline as `npm run clip` (SPEC-160), so what is mea
 - `loudness.test.ts` "skips a LIST chunk…" was already timing out at 5 s on full parallel runs
   before this spec (it does thousands of 7-byte reads). It now has a 30 s timeout.
 
+- **Even speech levels (2026-11-29).** FLEURS recordings differ by ~40 dB (en/monologue had one
+  sentence at -25 dBFS and the rest near -60). SPEC-040's -50 dBFS silence rule then dropped ~75% of
+  the words and every model scored ~75% WER. `build:fixtures` now brings each sentence to -20 dBFS
+  speech level (`normalizeSpeech` in `scripts/fixtures/wav.ts`, peaks capped at -1 dBFS). Timing is
+  unchanged, so the references are identical. Delete `fixtures/eval/runs/` after a rebuild: the eval
+  reuses each fixture's ingest.
