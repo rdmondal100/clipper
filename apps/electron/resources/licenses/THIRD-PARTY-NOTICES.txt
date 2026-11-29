@@ -1,0 +1,27 @@
+Clipper includes the following third-party software. Each runs as its own program or
+library; the full licence texts are in this "licenses" folder next to the app.
+
+FFmpeg 9.1 (ffmpeg.exe, ffprobe.exe) - LGPL v3 (ffmpeg-LGPL-3.0.txt)
+  Build: BtbN FFmpeg-Builds, release autobuild-2026-11-29-12-41,
+  ffmpeg-n9.1-7-gb19b76de55-win64-lgpl-9.1.zip
+  Source and build scripts: https://github.com/BtbN/FFmpeg-Builds and
+  https://git.ffmpeg.org/ffmpeg.git (tag n9.1, commit b19b76de55).
+  Configure line: see ffmpeg-SOURCE.txt. Libraries built into it keep their own
+  licences (listed in ffmpeg-SOURCE.txt); OpenH264 is BSD (openh264-BSD-2-Clause.txt).
+
+whisper.cpp 1.9.5 (whisper-cli.exe, whisper.dll, ggml*.dll) - MIT (whisper.cpp-MIT.txt)
+  https://github.com/ggml-org/whisper.cpp, release b5454. whisper-cli.exe's embedded
+  manifest was changed to use the UTF-8 code page; the code is unchanged.
+
+yt-dlp 2026.11.23 (yt-dlp.exe) - The Unlicense (yt-dlp-Unlicense.txt)
+  https://github.com/yt-dlp/yt-dlp. The .exe bundles Python and libraries under their
+  own licences, listed at https://github.com/yt-dlp/yt-dlp#license.
+
+ONNX Runtime (onnxruntime-node 1.31.1) - MIT (onnxruntime-MIT.txt)
+
+YuNet face detection model (face_detection_yunet_2023mar.onnx) - MIT (yunet-face-model.txt)
+
+Fonts: Hind Siliguri, Hind, Montserrat - SIL Open Font License 1.1 (fonts-OFL-1.1.txt)
+
+Electron and Chromium - licences in LICENSE.electron.txt and LICENSES.chromium.html in
+the install folder.

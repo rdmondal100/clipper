@@ -9,3 +9,9 @@ Put these here for development (they are git-ignored):
 
 Then run `npm run check:bins`. The exact versions, URLs and SHA-256 currently in use are in
 `docs/specs/170-binaries-packaging.md` → Implementation notes; record any change there.
+
+## dist-win-x64/ (installer)
+
+`npm run fetch:bins` fills `dist-win-x64/` with the pinned shipping binaries (LGPL ffmpeg,
+whisper-cli patched for UTF-8, yt-dlp) after checking their SHA-256; downloads are cached in
+`.cache/`. The installer bundles this folder, not `win-x64/` (SPEC-170 M5).

@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Done (M0 part); M5 part Draft |
+| **Status** | Done (M0 and M5 parts), except the clean-PC install check (manual, owner) and auto-update (deferred: no release host yet) |
 | **Milestone** | M0 (`check:bins`), M5 (installer) |
 | **Depends on** | ADR-0006 |
-| **Code** | `scripts/check-bins.ts` (entry), `scripts/bins/` (`check.ts`, `binDir.ts` + tests), `scripts/fetch-binaries.mjs` (M5), `electron-builder.json`, `resources/` |
+| **Code** | `scripts/check-bins.ts` (entry), `scripts/bins/` (`check.ts`, `binDir.ts` + tests), `scripts/fetch-binaries.ts` + `scripts/bins/fetch.ts` (M5), `electron-builder.json`, `resources/` |
 
 ## Goal
 
@@ -38,25 +38,35 @@ models/ (outside resources, in userData in production; resources/models in dev, 
   - Fonts: Google Fonts (Hind Siliguri, Hind, Montserrat), static TTFs, SIL OFL.
 - R5. Record the exact versions and download URLs you used in this spec's implementation notes.
 
-## M5: packaging (draft)
+## M5: packaging
 
-- `extraResources`: `resources/bin/win-x64 → bin`, `resources/fonts → fonts`, `presets.json`,
-  `licenses`. `utils/paths.ts` resolves them under `process.resourcesPath` when packaged, like
-  WorkPulse's `siteReaderPath()`.
-- `asarUnpack` for `better-sqlite3` (native, SPEC-120).
-- NSIS installer, `oneClick: false` (choose install folder), don't delete projects on uninstall.
-- `fetch-binaries.mjs` downloads pinned versions and verifies SHA-256 before `dist:win`.
-- Auto-update with electron-updater; yt-dlp updated separately (`yt-dlp -U` on demand).
-- Whisper models are downloaded in onboarding (SPEC-155), not bundled.
-- **whisper-cli must get a UTF-8 code page** (found in SPEC-040, R11): the 1.9.5 Windows build reads
+- R6. `npm run fetch:bins` downloads the pinned shipping binaries (ffmpeg LGPL, whisper-cli,
+  yt-dlp), checks each SHA-256 before using it (a cached download is reused only while its hash
+  matches) and writes them to `resources/bin/dist-win-x64`. A wrong hash stops the run before
+  anything is copied. `dist:win` runs it first; `dist:dir` builds an unpacked app for checks.
+- R7. **whisper-cli gets a UTF-8 code page** (found in SPEC-040, R11): the 1.9.5 Windows build reads
   its arguments in the ANSI code page, so Bangla/Hindi paths and the bn/hi `--prompt` arrive as `?`.
   Its embedded manifest only has the UAC part, so a side-by-side `.manifest` file is ignored.
-  Replacing the embedded manifest with one that adds
+  `fetch:bins` replaces the embedded manifest with one that keeps `asInvoker` and adds
   `<activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>`
-  fixes both (Windows 10 1903+), tested on a copy:
-  `mt.exe -nologo -manifest utf8.manifest "-outputresource:whisper-cli.exe;#1"` (Windows SDK). Do it in
-  `fetch-binaries.mjs` after the SHA-256 check (or build whisper.cpp with the manifest), and record
-  the new hash. Until then the transcribe stage skips non-ASCII prompts with a warning.
+  (Windows 10 1903+), using the Windows SDK's `mt.exe`:
+  `mt.exe -nologo -manifest utf8.manifest "-outputresource:whisper-cli.exe;#1"`. No mt.exe = the run
+  fails with a hint. The dev copy in `win-x64` stays unpatched, so the transcribe stage still skips
+  non-ASCII prompts there with a warning.
+- R8. `extraResources`: `resources/bin/dist-win-x64 → bin`, `fonts`, `face`, `presets.json`,
+  `caption-styles.json`, `licenses`. `utils/paths.ts` resolves them under `process.resourcesPath`
+  when packaged. `asarUnpack` for `onnxruntime-node` (native, SPEC-080). SQLite is `node:sqlite`
+  (ADR-0008), so nothing else is native.
+- R9. NSIS installer, `oneClick: false` (choose install folder), per-user, keeps app data and
+  projects on uninstall. Its licence page shows `THIRD-PARTY-NOTICES.txt`.
+- R10. `resources/licenses/` holds the licence text of every bundled third-party component plus
+  `ffmpeg-SOURCE.txt` (download, hash, configure line), as ADR-0006 requires.
+- R11. Software H.264 in the shipped build is OpenH264 (ADR-0006), for both render and the ingest
+  proxy, with the settings measured below (SPEC-100, SPEC-030).
+- Whisper models are downloaded in onboarding (SPEC-155), not bundled.
+- **Later (not in this spec):** auto-update with electron-updater, and `yt-dlp -U` on demand. Both
+  need a release host, which doesn't exist yet (the repo isn't published). Picking one is a future
+  ADR; adding the dependency now would only ship dead code.
 
 ## Acceptance criteria
 
@@ -66,10 +76,21 @@ M0:
       with download hints.
 - [x] With everything present it exits 0 and prints versions, libass status and encoders.
 
-M5 (to finalize):
+M5:
 
-- [ ] A clean Windows 10/11 VM installs the app and renders a clip with no manual steps.
-- [ ] Licence texts for every bundled third-party component are in the installer.
+- [x] `fetch:bins` refuses a download whose SHA-256 doesn't match and copies nothing
+      (`scripts/bins/fetch.test.ts`); a cached download with the right hash isn't fetched again.
+- [x] `CLIPPER_BIN_DIR=resources/bin/dist-win-x64 npm run check:bins` exits 0 with libass and
+      `libopenh264` listed, and no libx264.
+- [x] The patched whisper-cli receives a Bangla argument intact (`ভিডিও.wav`; the unpatched copy
+      gets `?????.wav`).
+- [x] With no GPU encoder and no libx264, render and the ingest proxy use OpenH264
+      (`encoders.test.ts`, `ingest/args.test.ts`).
+- [x] The installer builds (`Clipper-Setup-<version>.exe`); the unpacked app has `bin`, `fonts`,
+      `face`, `licenses`, the presets and the unpacked onnxruntime, and starts.
+- [x] Licence texts for every bundled third-party component are in the installer.
+- [ ] A clean Windows 10/11 PC installs the app and renders a clip with no manual steps. **Manual,
+      for the owner** (no VM on the build PC); the packaged app was only started on the build PC.
 
 ## Implementation notes (M0)
 
@@ -126,3 +147,53 @@ the digest GitHub publishes for each asset):
 
 `OFL.txt` contains the three families' licence files concatenated verbatim, one section per font.
 They have different copyright lines, so none of the text was merged.
+
+## Implementation notes (M5)
+
+**Code.** `scripts/bins/fetch.ts` holds the pins and the orchestration with network, disk and spawn
+injected (`fetch.test.ts` covers hash checks, caching and the mt.exe step); `scripts/fetch-binaries.ts`
+is the thin entry, run with `tsx` like `check:bins` (TypeScript instead of the planned `.mjs`, for
+the same tests and style). Downloads are cached in `resources/bin/.cache` (git-ignored, like the
+output). No new dependencies: Node's `fetch` and `crypto`, Windows' `tar.exe` for zips, and the
+SDK's `mt.exe` (newest `Windows Kits\10\bin\<version>\x64\mt.exe`).
+
+**Shipped binaries** (`resources/bin/dist-win-x64`):
+
+| Tool | Version | Download | SHA-256 |
+|---|---|---|---|
+| ffmpeg + ffprobe | n9.1-7-gb19b76de55, BtbN `win64-lgpl-9.1` (static, `--enable-version3` → LGPL v3; libass, libopenh264, NVENC, QSV, AMF; no libx264) | `https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-29-12-41/ffmpeg-n9.1-7-gb19b76de55-win64-lgpl-9.1.zip` | `91bfd1ef9040ec7b7b867e546168f17014f5afc58b8633150dbea3df314a8a90` |
+| whisper-cli | 1.9.5 CPU (same zip as dev) | see the M0 table | zip as M0; patched exe `db750391f5f45fbdd427293cd4d9573d1942f549aff1642502ac5904e79743c8` |
+| yt-dlp | 2026.11.23 (same as dev) | see the M0 table | see the M0 table |
+
+- BtbN deletes old `autobuild-*` releases after a while. When the pinned URL returns 404, pick the
+  newest `ffmpeg-n9.1-*-win64-lgpl-9.1.zip`, take the `digest` the GitHub API shows for it, update
+  `PINS` and `licenses/ffmpeg-SOURCE.txt`, and re-run `check:bins` on it.
+- The patched whisper-cli hash comes from mt.exe and may differ with another SDK version. That's
+  fine: the zip's hash is what gets verified.
+- `ffmpeg-SOURCE.txt` has the build's configure line; the libraries built into the static ffmpeg
+  keep their own licences and are named there. onnxruntime-node ships no licence file, so
+  `onnxruntime-MIT.txt` is the MIT text with Microsoft's copyright line (its package.json says MIT).
+
+**OpenH264 vs libx264** (ADR-0006 consequence). 10 s of 1080×1920 at 30 fps, VMAF against a
+near-lossless reference (ffmpeg `libvmaf`). The source is a Mandelbrot zoom with light grain:
+detailed motion, close to a worst case. The `fixtures/*` videos are still images over speech, so
+both encoders score the same on them (97.4 VMAF at ~25 KB), which tells us nothing.
+
+| Encoder | Settings | Size (10 s) | VMAF |
+|---|---|---|---|
+| libx264 | `-preset medium -crf 20` | 23.6 MB | 93.9 |
+| libopenh264 | `-rc_mode quality -b:v 8M -maxrate 8M` | 10.0 MB | 74.6 |
+| libopenh264 | `-rc_mode quality -b:v 12M -maxrate 12M` | 15.0 MB | 82.5 |
+| libopenh264 | `-rc_mode quality -b:v 16M -maxrate 16M` | 20.0 MB | 87.7 |
+| libopenh264 | `-rc_mode quality -b:v 20M -maxrate 20M` | 25.0 MB | 91.1 |
+
+Chosen: `-rc_mode quality -b:v 12M -maxrate 16M`. Talking-head footage needs far fewer bits than
+this test, and quality mode spends less than the target on easy video. Platforms re-encode uploads,
+and 12 Mbit/s is above YouTube's recommended 1080p upload rate. On detailed motion, OpenH264 at the
+same size is ~3 VMAF points below x264; PCs with a working GPU encoder (tried first) are not
+affected. Revisit with real footage in SPEC-180 if software-only output looks soft.
+`-profile:v high` is accepted by this libopenh264.
+
+**Smoke check on the build PC:** `release/win-unpacked/Clipper.exe` ran for 12 s with no errors
+before being killed; the NSIS installer (`Clipper-Setup-0.1.0.exe`, 319 MB, mostly Electron,
+onnxruntime with DirectML, and ffmpeg) builds with `--prepackaged`. It isn't signed (no certificate).

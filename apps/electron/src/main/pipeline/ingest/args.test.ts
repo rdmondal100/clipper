@@ -30,6 +30,12 @@ describe("ingestArgs", () => {
     expect(args.join(" ")).toContain("-map 0:2 -map 0:4 -vf");
     expect(args.join(" ")).toContain("-b:a 96k -ac 2 -movflags");
   });
+
+  it("encodes the proxy with OpenH264 when the build has no libx264 (ADR-0006)", () => {
+    const args = ingestArgs({ ...BASE, proxyEncoder: "libopenh264" }).join(" ");
+    expect(args).toContain("-c:v libopenh264 -rc_mode quality -b:v 1500k -maxrate 2M -g 29");
+    expect(args).not.toContain("libx264");
+  });
 });
 
 describe("proxyFrameRate", () => {

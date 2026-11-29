@@ -17,7 +17,9 @@
     "out/**",
     "package.json"
   ],
-  "asarUnpack": [],
+  "asarUnpack": [
+    "node_modules/onnxruntime-node/**"
+  ],
   "extraResources": [
     {
       "from": "resources/icon.png",
@@ -40,8 +42,12 @@
       "to": "face"
     },
     {
-      "from": "resources/bin/win-x64",
+      "from": "resources/bin/dist-win-x64",
       "to": "bin"
+    },
+    {
+      "from": "resources/licenses",
+      "to": "licenses"
     }
   ],
   "win": {
@@ -60,6 +66,7 @@
     "oneClick": false,
     "allowToChangeInstallationDirectory": true,
     "perMachine": false,
-    "deleteAppDataOnUninstall": false
+    "deleteAppDataOnUninstall": false,
+    "license": "resources/licenses/THIRD-PARTY-NOTICES.txt"
   }
 }

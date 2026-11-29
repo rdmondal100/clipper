@@ -1,9 +1,14 @@
 import { runTool } from "../../media";
 
-// R1: hardware first; libx264 is the software fallback while ADR-0006 is open (any build in M0–M4)
-const ENCODER_ORDER = ["h264_nvenc", "h264_qsv", "h264_amf", "libx264"] as const;
+// R1: hardware first; libx264 exists only in dev builds, libopenh264 is the shipped software fallback (ADR-0006)
+const ENCODER_ORDER = ["h264_nvenc", "h264_qsv", "h264_amf", "libx264", "libopenh264"] as const;
 
 type Encoder = (typeof ENCODER_ORDER)[number];
+
+// the proxy is small, so a software encoder is fast enough and avoids GPU driver surprises (SPEC-030 R3)
+const PROXY_ENCODERS = ["libx264", "libopenh264"] as const satisfies readonly Encoder[];
+
+type ProxyEncoder = (typeof PROXY_ENCODERS)[number];
 
 // quality settings per encoder, roughly matched to libx264 CRF 20 (tuned in SPEC-180)
 const ENCODER_ARGS: Record<Encoder, string[]> = {
@@ -11,6 +16,8 @@ const ENCODER_ARGS: Record<Encoder, string[]> = {
   h264_qsv: ["-preset", "medium", "-global_quality", "21", "-pix_fmt", "nv12"], // QuickSync takes nv12 only
   h264_amf: ["-quality", "quality", "-rc", "cqp", "-qp_i", "20", "-qp_p", "22", "-pix_fmt", "yuv420p"],
   libx264: ["-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p"],
+  // OpenH264 has no CRF; quality mode spends less than the target on easy video (SPEC-170 M5 notes)
+  libopenh264: ["-rc_mode", "quality", "-b:v", "12M", "-maxrate", "16M", "-pix_fmt", "yuv420p"],
 };
 
 function encoderArgs(encoder: Encoder) {
@@ -33,8 +40,8 @@ function ffmpegTestEncode(ffmpeg: string, signal?: AbortSignal): TestEncode {
 }
 
 // the first encoder that passes its test encode; undefined when none does
-async function pickEncoder(testEncode: TestEncode): Promise<Encoder | undefined> {
-  for (const encoder of ENCODER_ORDER) {
+async function pickEncoder<E extends Encoder>(testEncode: TestEncode, order: readonly E[]): Promise<E | undefined> {
+  for (const encoder of order) {
     if (await testEncode(encoder)) return encoder;
   }
   return undefined;
@@ -43,15 +50,23 @@ async function pickEncoder(testEncode: TestEncode): Promise<Encoder | undefined>
 // R1: tested once per ffmpeg binary for the life of the process
 const cache = new Map<string, Promise<Encoder | undefined>>();
 
-function chooseEncoder(ffmpeg: string, signal?: AbortSignal): Promise<Encoder | undefined> {
-  let found = cache.get(ffmpeg);
+function cached<E extends Encoder>(key: string, find: () => Promise<E | undefined>): Promise<E | undefined> {
+  let found = cache.get(key) as Promise<E | undefined> | undefined;
   if (!found) {
-    found = pickEncoder(ffmpegTestEncode(ffmpeg, signal));
-    cache.set(ffmpeg, found);
-    found.catch(() => cache.delete(ffmpeg)); // a cancelled check runs again next time
+    found = find();
+    cache.set(key, found);
+    found.catch(() => cache.delete(key)); // a cancelled check runs again next time
   }
   return found;
 }
 
-export { chooseEncoder, ENCODER_ORDER, encoderArgs, ffmpegTestEncode, pickEncoder };
-export type { Encoder, TestEncode };
+function chooseEncoder(ffmpeg: string, signal?: AbortSignal): Promise<Encoder | undefined> {
+  return cached(`render:${ffmpeg}`, () => pickEncoder(ffmpegTestEncode(ffmpeg, signal), ENCODER_ORDER));
+}
+
+function chooseProxyEncoder(ffmpeg: string, signal?: AbortSignal): Promise<ProxyEncoder | undefined> {
+  return cached(`proxy:${ffmpeg}`, () => pickEncoder(ffmpegTestEncode(ffmpeg, signal), PROXY_ENCODERS));
+}
+
+export { chooseEncoder, chooseProxyEncoder, ENCODER_ORDER, encoderArgs, ffmpegTestEncode, pickEncoder, PROXY_ENCODERS };
+export type { Encoder, ProxyEncoder, TestEncode };

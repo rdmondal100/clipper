@@ -113,8 +113,12 @@ Decisions and gotchas:
 - **Proxy frame rate (R6):** `fps` filter at the source's average rate (ffprobe's rational, e.g.
   `30000/1001`), capped at 30. GOP = `floor(rate)` frames, so keyframes come every ≤ 1 s
   (29 frames = 0.968 s at 29.97 fps; 30 would be 1.001 s).
-- **Proxy encoder:** `libx264`, fine for development (ADR-0006). An LGPL build has no libx264, so
-  once SPEC-100 R1's encoder choice exists, the proxy must use it too (and bump `version`).
+- **Proxy encoder:** `libx264` (`-preset veryfast -crf 28`) when the build has it, else
+  `libopenh264` (`-rc_mode quality -b:v 1500k -maxrate 2M`), picked once per ffmpeg by a 1 s test
+  encode (`chooseProxyEncoder` in `render/encoders.ts`). Only software encoders: the proxy is small
+  and this avoids GPU driver surprises. No `version` bump: dev-build args are unchanged, and a
+  libx264 proxy stays valid in the shipped app. No H.264 encoder at all stops ingest with
+  "This copy of ffmpeg can't encode H.264 video ... Reinstall Clipper."
 - **Rotation (R5):** `rotation` is the display-matrix angle as ffprobe reports it (counter-clockwise),
   normalized to 0–359; a phone portrait video reports `-90`, stored as `270`. Old files with only a
   clockwise `rotate` tag are negated to the same convention. Width and height are swapped for 90/270.

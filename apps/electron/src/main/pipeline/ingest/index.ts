@@ -4,6 +4,8 @@ import type { Bins } from "../../media";
 import { probeMedia, runFfmpeg } from "../../media";
 import { checkFreeSpace, errorCode, replaceFile, sourceFilePath, writeJsonAtomic } from "../project";
 import type { SpaceCheck, Statfs } from "../project";
+import { chooseProxyEncoder } from "../render/encoders";
+import type { ProxyEncoder } from "../render/encoders";
 import type { Stage, StageContext } from "../stage";
 import { ingestArgs } from "./args";
 import { computeLoudness, fitLength, WINDOW_SEC } from "./loudness";
@@ -11,6 +13,7 @@ import { computeLoudness, fitLength, WINDOW_SEC } from "./loudness";
 type IngestDeps = {
   bins: Pick<Bins, "ffmpeg" | "ffprobe">;
   statfs?: Statfs; // tests fake a nearly full drive
+  chooseProxyEncoder?: (ffmpeg: string, signal: AbortSignal) => Promise<ProxyEncoder | undefined>; // tests pin one
 };
 
 const MIN_DURATION_SEC = 60;
@@ -21,6 +24,7 @@ const DECODE_SHARE = 0.95; // of the stage's progress; the loudness pass is the 
 const MESSAGES = {
   unreadable: "Can't read this video. Try converting it to MP4.",
   noAudio: "This video has no sound, so there is nothing to transcribe",
+  noEncoder: "This copy of ffmpeg can't encode H.264 video (it needs libx264 or OpenH264). Reinstall Clipper.",
   tooShort: "This video is shorter than 1 minute. Clipper needs at least 60 seconds to find clips in.",
 };
 
@@ -62,6 +66,8 @@ async function runIngest(deps: IngestDeps, ctx: StageContext) {
   const probe = ProbeSchema.parse({ schemaVersion: 1, ...info, sizeBytes: project.source.sizeBytes });
   const audioTmp = `${dir.audio}.tmp`;
   const proxyTmp = `${dir.proxy}.tmp`;
+  const proxyEncoder = await (deps.chooseProxyEncoder ?? chooseProxyEncoder)(deps.bins.ffmpeg, signal);
+  if (!proxyEncoder) throw new Error(MESSAGES.noEncoder);
   try {
     const decoded = await runFfmpeg(
       deps.bins.ffmpeg,
@@ -73,6 +79,7 @@ async function runIngest(deps: IngestDeps, ctx: StageContext) {
         audioStream: probe.audio.streamIndex,
         frameRate,
         audioChannels: probe.audio.channels,
+        proxyEncoder,
       }),
       { signal, durationSec: probe.durationSec, onProgress: (fraction) => ctx.progress(fraction * DECODE_SHARE) },
     );

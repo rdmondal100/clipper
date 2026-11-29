@@ -64,8 +64,9 @@ Captions come from SPEC-090; the fonts folder from SPEC-170 must be passed as `f
   (`readPresets`, `selectPresets`, `renderKey`), `render/index.ts` (per-clip stage,
   `createRenderStage({ bins, fontsDir, presets, chooseEncoder? })`). `ExportMetaSchema` is in
   `shared/schemas.ts`. The CLI loads presets with `readPresets`.
-- Encoders, in order: `h264_nvenc`, `h264_qsv`, `h264_amf`, `libx264` (allowed in M0–M4 while
-  ADR-0006 is open). Each is tested by encoding 1 s of 1080×1920 black with its real settings. The
+- Encoders, in order: `h264_nvenc`, `h264_qsv`, `h264_amf`, `libx264`, `libopenh264` (ADR-0006:
+  libx264 exists only in the GPL dev build; the shipped LGPL build falls back to OpenH264 with
+  `-rc_mode quality -b:v 12M -maxrate 16M`, measured in SPEC-170 M5). Each is tested by encoding 1 s of 1080×1920 black with its real settings. The
   result is cached per ffmpeg path for the process lifetime; a cancelled check isn't cached. On the
   build PC (Intel), NVENC and AMF fail and QSV is picked. QSV needs `-pix_fmt nv12`; the others use
   `yuv420p`. Quality: x264 CRF 20 / NVENC CQ 21 / QSV global_quality 21 / AMF QP 20/22, to be
