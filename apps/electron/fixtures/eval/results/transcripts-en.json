@@ -1,0 +1,207 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-29T10:34:59.214Z",
+  "machine": "13th Gen Intel(R) Core(TM) i5-13600K, 20 threads, 32 GB RAM, CPU only, no GPU",
+  "results": [
+    {
+      "language": "en",
+      "fixture": "monologue",
+      "transcriber": "--whisper-model small",
+      "metric": "wer",
+      "durationSec": 214.87,
+      "transcribeSec": 29.4541015,
+      "errors": 19,
+      "total": 253
+    },
+    {
+      "language": "en",
+      "fixture": "monologue",
+      "transcriber": "--whisper-model medium",
+      "metric": "wer",
+      "durationSec": 214.87,
+      "transcribeSec": 78.7928769,
+      "errors": 30,
+      "total": 253
+    },
+    {
+      "language": "en",
+      "fixture": "monologue",
+      "transcriber": "--whisper-model large-v3-turbo",
+      "metric": "wer",
+      "durationSec": 214.87,
+      "transcribeSec": 91.73953890000001,
+      "errors": 14,
+      "total": 253
+    },
+    {
+      "language": "en",
+      "fixture": "monologue",
+      "transcriber": "--whisper-model large-v3-turbo (no prompt)",
+      "metric": "wer",
+      "durationSec": 214.87,
+      "transcribeSec": 99.17472000000001,
+      "errors": 11,
+      "total": 253
+    },
+    {
+      "language": "en",
+      "fixture": "podcast",
+      "transcriber": "--whisper-model small",
+      "metric": "wer",
+      "durationSec": 213.04,
+      "transcribeSec": 28.673482100000022,
+      "errors": 19,
+      "total": 270
+    },
+    {
+      "language": "en",
+      "fixture": "podcast",
+      "transcriber": "--whisper-model medium",
+      "metric": "wer",
+      "durationSec": 213.04,
+      "transcribeSec": 81.23171379999997,
+      "errors": 20,
+      "total": 270
+    },
+    {
+      "language": "en",
+      "fixture": "podcast",
+      "transcriber": "--whisper-model large-v3-turbo",
+      "metric": "wer",
+      "durationSec": 213.04,
+      "transcribeSec": 118.73164339999994,
+      "errors": 19,
+      "total": 270
+    },
+    {
+      "language": "en",
+      "fixture": "podcast",
+      "transcriber": "--whisper-model large-v3-turbo (no prompt)",
+      "metric": "wer",
+      "durationSec": 213.04,
+      "transcribeSec": 371.5571894,
+      "errors": 36,
+      "total": 270
+    },
+    {
+      "language": "en",
+      "fixture": "noisy",
+      "transcriber": "--whisper-model small",
+      "metric": "wer",
+      "durationSec": 212.566667,
+      "transcribeSec": 172.41385440000008,
+      "errors": 44,
+      "total": 228
+    },
+    {
+      "language": "en",
+      "fixture": "noisy",
+      "transcriber": "--whisper-model medium",
+      "metric": "wer",
+      "durationSec": 212.566667,
+      "transcribeSec": 230.86722849999998,
+      "errors": 40,
+      "total": 228
+    },
+    {
+      "language": "en",
+      "fixture": "noisy",
+      "transcriber": "--whisper-model large-v3-turbo",
+      "metric": "wer",
+      "durationSec": 212.566667,
+      "transcribeSec": 170.91608229999989,
+      "errors": 17,
+      "total": 228
+    },
+    {
+      "language": "en",
+      "fixture": "noisy",
+      "transcriber": "--whisper-model large-v3-turbo (no prompt)",
+      "metric": "wer",
+      "durationSec": 212.566667,
+      "transcribeSec": 169.44717540000008,
+      "errors": 18,
+      "total": 228
+    },
+    {
+      "language": "en",
+      "fixture": "code-mixed",
+      "transcriber": "--whisper-model small",
+      "metric": "wer",
+      "durationSec": 215.47,
+      "transcribeSec": 37.66008960000006,
+      "errors": 114,
+      "total": 230
+    },
+    {
+      "language": "en",
+      "fixture": "code-mixed",
+      "transcriber": "--whisper-model medium",
+      "metric": "wer",
+      "durationSec": 215.47,
+      "transcribeSec": 99.09240519999992,
+      "errors": 167,
+      "total": 230
+    },
+    {
+      "language": "en",
+      "fixture": "code-mixed",
+      "transcriber": "--whisper-model large-v3-turbo",
+      "metric": "wer",
+      "durationSec": 215.47,
+      "transcribeSec": 246.3636265,
+      "errors": 111,
+      "total": 230
+    },
+    {
+      "language": "en",
+      "fixture": "code-mixed",
+      "transcriber": "--whisper-model large-v3-turbo (no prompt)",
+      "metric": "wer",
+      "durationSec": 215.47,
+      "transcribeSec": 177.79945360000013,
+      "errors": 107,
+      "total": 230
+    },
+    {
+      "language": "en",
+      "fixture": "lecture-music",
+      "transcriber": "--whisper-model small",
+      "metric": "wer",
+      "durationSec": 225.44,
+      "transcribeSec": 44.16831110000005,
+      "errors": 41,
+      "total": 208
+    },
+    {
+      "language": "en",
+      "fixture": "lecture-music",
+      "transcriber": "--whisper-model medium",
+      "metric": "wer",
+      "durationSec": 225.44,
+      "transcribeSec": 133.4654118999997,
+      "errors": 53,
+      "total": 208
+    },
+    {
+      "language": "en",
+      "fixture": "lecture-music",
+      "transcriber": "--whisper-model large-v3-turbo",
+      "metric": "wer",
+      "durationSec": 225.44,
+      "transcribeSec": 90.83526140000019,
+      "errors": 48,
+      "total": 208
+    },
+    {
+      "language": "en",
+      "fixture": "lecture-music",
+      "transcriber": "--whisper-model large-v3-turbo (no prompt)",
+      "metric": "wer",
+      "durationSec": 225.44,
+      "transcribeSec": 155.37308000000007,
+      "errors": 47,
+      "total": 208
+    }
+  ]
+}
