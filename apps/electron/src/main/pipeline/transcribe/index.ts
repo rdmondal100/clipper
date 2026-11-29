@@ -150,7 +150,8 @@ async function runTranscribe(deps: TranscribeDeps, ctx: StageContext) {
     warnings,
   });
   await writeJsonAtomic(dir.transcript, transcript);
-  await rm(dir.transcribeChunks, { recursive: true, force: true }); // R4: so --force transcribe really reruns
+  // R4: so --force transcribe really reruns; retries because Windows Defender briefly locks freshly written files (EBUSY)
+  await rm(dir.transcribeChunks, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   return { outputs: [dir.transcript] };
 }
 

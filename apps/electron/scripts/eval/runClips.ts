@@ -40,7 +40,7 @@ async function clipsFor(fixture: Fixture, llm: MatrixEntry, matrix: Matrix, proj
   if (result.exitCode !== 0) return { clips: [], error: failure(result) };
 
   const outDir = join(deps.runsDir, "clips", fixture.language, fixture.name, llm.slug);
-  await rm(outDir, { recursive: true, force: true });
+  await rm(outDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); // Windows can briefly lock just-rendered files
   await mkdir(outDir, { recursive: true });
   const clips: RatedClip[] = [];
   for (const file of result.exports.filter((path) => path.endsWith(".meta.json"))) {

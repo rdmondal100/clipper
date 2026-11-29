@@ -258,3 +258,6 @@ Tests:
 - Integration (`transcribe/integration.test.ts`): the Unicode-folder smoke test runs whenever
   ffmpeg, ffprobe, whisper-cli and any model exist; the fixture test per language skips until
   `fixtures/{bn,en,hi}/short.mp4` and that language's registry model exist.
+- The final `rm` of `stages/transcribe-chunks` uses `maxRetries: 10, retryDelay: 200`. Without it,
+  Windows (Defender/indexer holding the just-deleted slices) failed about every second forced run with
+  `EBUSY: rmdir ... transcribe-chunks`, after the transcript was already written.
