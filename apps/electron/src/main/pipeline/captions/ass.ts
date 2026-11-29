@@ -10,6 +10,8 @@ const BORDER_OUTLINE = 1;
 const BORDER_EVENT_BOX = 4; // libass: one box around the whole event in BackColour; Outline pads it
 const TRANSPARENT = "&HFF000000";
 const BOTTOM_CENTER = 2; // numpad alignment
+const TOP_CENTER = 8;
+const BELOW_FACECAM_Y = 680;
 const MIDDLE_CENTER = 5; // SPEC-080 split: on the seam between the two halves; MarginV is ignored
 const INDIC_EXTRA_SPACING = 0.15; // bn/hi matras need room above and below (Language notes)
 const WORD_JOINER = "⁠";
@@ -18,7 +20,7 @@ type AssOptions = {
   lang: LanguageCode;
   marginV: number; // caption safe bottom (SPEC-100 presets)
   marginSide: number;
-  position?: "bottom" | "seam"; // seam: SPEC-080 split layout, so captions never cover a face
+  position?: "bottom" | "seam" | "below-facecam"; // seam: SPEC-080 split layout, so captions never cover a face
   style?: CaptionStyle; // R8; absent: the M1 look
 };
 
@@ -92,12 +94,14 @@ function writeAss(pages: Page[], options: AssOptions) {
   const { lang, marginV, marginSide } = options;
   const preset = options.style ?? CLEAN_CAPTION_STYLE;
   const fontSize = Math.round(preset.fontSize * LANGUAGES[lang].captionFontScale); // same visual size in every script
-  const alignment = options.position === "seam" ? MIDDLE_CENTER : BOTTOM_CENTER;
+  // SPEC-080 R14: under the facecam panel (top-aligned at y = 680), clear of game HUDs
+  const alignment = options.position === "seam" ? MIDDLE_CENTER : options.position === "below-facecam" ? TOP_CENTER : BOTTOM_CENTER;
+  const verticalMargin = options.position === "below-facecam" ? BELOW_FACECAM_Y : marginV;
   const font = LANGUAGES[lang].captionFont.family;
   const spacer = spacerPx(lang, fontSize);
   const separator = spacer > 0 ? `\\N${spacerLine(spacer, fontSize)}\\N` : "\\N";
   const fields = styleFields(preset);
-  const style = [STYLE_NAME, font, fontSize, fields.primary, fields.primary, fields.outline, fields.back, -1, 0, 0, 0, 100, 100, 0, 0, fields.border, fields.width, 0, alignment, marginSide, marginSide, marginV, 1];
+  const style = [STYLE_NAME, font, fontSize, fields.primary, fields.primary, fields.outline, fields.back, -1, 0, 0, 0, 100, 100, 0, 0, fields.border, fields.width, 0, alignment, marginSide, marginSide, verticalMargin, 1];
   const dialogue = (start: number, end: number, text: string) => `Dialogue: 0,${assTime(start)},${assTime(end)},${STYLE_NAME},,0,0,0,,${text}`;
   const highlight = preset.highlight ? tagColour(preset.highlight) : undefined;
   const events = pages.flatMap((page) => {

@@ -78,6 +78,29 @@ describe("planReframe layouts", () => {
   });
 });
 
+describe("facecam layout (R11–R13)", () => {
+  // a small, still face in the bottom-right corner: a webcam overlay over gameplay
+  const cam = Array.from({ length: 32 }, (_value, index) => ({ t: index / 4, faces: [{ x: 0.84, y: 0.7, w: 0.06, h: 0.1, score: 0.9 }] }));
+
+  it("puts the facecam on top and the gameplay below", () => {
+    const plan = planReframe(cam, { ...HD, durationSec: 8 });
+    expect(plan.layout).toBe("facecam");
+    const [face, game] = plan.crops;
+    expect(face?.width).toBe(390); // 3.4 × 0.06 × 1920 = 391.7, down to even
+    expect(face?.height).toBe(230); // 390 / (1080 / 640) = 231.1, down to even
+    expect(game).toEqual({ width: 910, height: 1080, y: 0, keyframes: [{ t: 0, x: 505 }] });
+    // the face sits in the middle of the facecam crop
+    expect((face?.keyframes[0]?.x ?? 0) + (face?.width ?? 0) / 2).toBeCloseTo(0.87 * 1920, -1);
+  });
+
+  it("ignores a big or moving face, and falls back to fill when facecam is forced without one", () => {
+    expect(planReframe(samples(Array.from({ length: 32 }, () => 0.5)), { ...HD, durationSec: 8 }).layout).toBe("fill");
+    const moving = cam.map((sample, index) => ({ ...sample, faces: [{ ...sample.faces[0]!, x: 0.7 + index * 0.005 }] }));
+    expect(planReframe(moving, { ...HD, durationSec: 8 }).layout).not.toBe("facecam");
+    expect(planReframe(samples(Array.from({ length: 32 }, () => 0.5)), { ...HD, durationSec: 8 }, "facecam").layout).toBe("fill");
+  });
+});
+
 describe("crop path (R3–R7)", () => {
   it("does not move while the face wobbles inside the dead zone", () => {
     // ±15% of a 606 px crop = ±91 px = ±0.047 of the frame

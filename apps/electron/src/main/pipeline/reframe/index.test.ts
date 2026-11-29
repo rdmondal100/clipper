@@ -16,7 +16,7 @@ import type { ProjectPaths } from "../project";
 import { createRenderStage } from "../render";
 import { createRunner } from "../runner";
 import type { StageContext } from "../stage";
-import { makeNoFaceVideo, makeTwoShotVideo, makeWalkingVideo, walkingFaceCenter } from "./fixtureVideos";
+import { makeGamingVideo, makeNoFaceVideo, makeTwoShotVideo, makeWalkingVideo, walkingFaceCenter } from "./fixtureVideos";
 import { xAt } from "@shared/reframe";
 import { createReframeStage, MESSAGES } from ".";
 
@@ -114,12 +114,13 @@ describe("reframe stage with a fake detector", () => {
 // the real detector and ffmpeg on videos whose face positions are known
 describe.skipIf(!HAVE_BINS)("reframe with real YuNet + ffmpeg (skipped without the binaries)", () => {
   let presets: Preset[];
-  const videos = { walking: "", twoShot: "", noFace: "" };
+  const videos = { walking: "", twoShot: "", noFace: "", gaming: "" };
   beforeAll(async () => {
     videos.walking = join(root, "walking.mp4");
     videos.twoShot = join(root, "two-shot.mp4");
     videos.noFace = join(root, "no-face.mp4");
-    await Promise.all([makeWalkingVideo(bins.ffmpeg, videos.walking), makeTwoShotVideo(bins.ffmpeg, videos.twoShot), makeNoFaceVideo(bins.ffmpeg, videos.noFace)]);
+    videos.gaming = join(root, "gaming.mp4");
+    await Promise.all([makeWalkingVideo(bins.ffmpeg, videos.walking), makeTwoShotVideo(bins.ffmpeg, videos.twoShot), makeNoFaceVideo(bins.ffmpeg, videos.noFace), makeGamingVideo(bins.ffmpeg, videos.gaming)]);
     presets = (await readJsonFile(join(APP_DIR, "resources", "presets.json"), PresetsFileSchema, silentLogger))?.presets ?? [];
   }, 120_000);
 
@@ -163,6 +164,15 @@ describe.skipIf(!HAVE_BINS)("reframe with real YuNet + ffmpeg (skipped without t
     const { reframe } = await reframeAndRender(videos.twoShot, clip(0.5, 6.5));
     expect(reframe?.layout).toBe("split");
     expect(reframe?.crops.map((crop) => crop.keyframes[0]?.x)).toEqual([0, 960]);
+  }, 120_000);
+
+  it("finds the webcam overlay in a game stream and renders facecam over gameplay (R11–R12)", async () => {
+    const { reframe } = await reframeAndRender(videos.gaming, clip(0.5, 6.5));
+    expect(reframe?.layout).toBe("facecam");
+    const face = reframe?.crops[0];
+    // the overlay sits at x 1500–1820, y 640–1040: the facecam crop covers its face
+    expect(face?.keyframes[0]?.x).toBeGreaterThan(1350);
+    expect(face?.y).toBeGreaterThan(550);
   }, 120_000);
 
   it("uses fit-blur when there is no face", async () => {

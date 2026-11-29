@@ -87,6 +87,26 @@ A source that is already 9:16 or taller gets `fill` with a static crop of the wh
 - R10. **Cache.** `settingsKey` = `{ sampleFps, detector model file name, layout rules version }`.
   Stage `version` bumps whenever the tracking or path rules change.
 
+## Gaming layout: facecam + gameplay (added 2026-11-29, owner request)
+
+For game streams (GTA etc.) with a webcam overlay, the short shows the creator's facecam on top
+and the gameplay below.
+
+- R11. **Facecam detection.** A face track counts as a facecam when it is the only track in ≥ 30%
+  of the samples and is in ≥ 50% of them, its median face is small (width < 0.12 of the frame), it
+  sits in a corner (centre x < 0.3 or > 0.7, and y < 0.3 or > 0.62), and it is still (centre moves
+  < 0.03 of the frame). The first draft (any edge, < 0.15, other faces allowed) took static
+  two-person podcasts for game streams.
+- R12. **Layout `facecam`.** Output = facecam panel 1080×640 on top + gameplay 1080×1280 below.
+  The facecam crop is centred on the face, width = 3.4 × face width, with the panel's aspect
+  (1080:640), clamped to the frame. The gameplay crop is the panel's aspect (1080:1280), full
+  source height, centred horizontally, static. Crops: `[facecam, gameplay]`.
+- R13. **When.** `auto` picks `facecam` whenever R11 finds one (before the split/fill choice). The
+  review editor can force `facecam` (layout "Gaming"); without a detected facecam, forcing it
+  falls back to `fill`.
+- R14. **Captions** in `facecam` sit just under the facecam panel (top-aligned at y = 680), on the
+  gameplay, away from game HUDs at the bottom.
+
 ## Errors
 
 | Case | Behaviour |

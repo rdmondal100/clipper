@@ -5,7 +5,7 @@ import type { FaceSample } from "../../media/faces";
 import { buildTracks, median, rankTracks } from "./tracks";
 import type { Track } from "./tracks";
 
-type Layout = "fill" | "split" | "fit-blur";
+type Layout = "fill" | "split" | "fit-blur" | "facecam";
 
 type Crop = { width: number; height: number; y: number; keyframes: Keyframe[] };
 type ReframePlan = { layout: Layout; crops: Crop[] };
@@ -173,6 +173,41 @@ function isSplit(first: Track | undefined, second: Track | undefined, sampleCoun
   return span > fillSize(source).width;
 }
 
+// R11: a webcam overlay: the only lasting face, small, still and in a corner of the frame
+function findFacecam(tracks: readonly Track[], sampleCount: number) {
+  const lasting = tracks.filter((track) => track.points.length >= 0.3 * sampleCount);
+  if (lasting.length !== 1) return undefined; // two people on screen: split or fill, not gaming
+  return lasting.find((track) => {
+    if (track.points.length < 0.5 * sampleCount) return false;
+    const cx = track.points.map((point) => point.cx);
+    const cy = track.points.map((point) => point.cy);
+    const x = median(cx);
+    const y = median(cy);
+    const small = median(track.points.map((point) => point.w)) < 0.12;
+    const edge = (x < 0.3 || x > 0.7) && (y < 0.3 || y > 0.62); // a corner, not a seated person off-centre
+    const still = Math.max(...cx) - Math.min(...cx) < 0.03 * 2 && Math.max(...cy) - Math.min(...cy) < 0.03 * 2;
+    return small && edge && still;
+  });
+}
+
+// R12: facecam panel 1080×640 on top, gameplay 1080×1280 below, both static
+function facecamCrops(face: Track, source: Source): Crop[] {
+  const faceWidth = median(face.points.map((point) => point.w)) * source.width;
+  const panel = 1080 / 640;
+  const camWidth = even(Math.min(source.width, faceWidth * 3.4, source.height * panel));
+  const camHeight = even(camWidth / panel);
+  const cx = median(face.points.map((point) => point.cx)) * source.width;
+  const cy = median(face.points.map((point) => point.cy)) * source.height;
+  const camX = Math.round(clamp(cx - camWidth / 2, 0, source.width - camWidth));
+  const camY = Math.round(clamp(cy - camHeight / 2, 0, source.height - camHeight));
+  const gameHeight = even(source.height);
+  const gameWidth = even(Math.min(source.width, (gameHeight * 1080) / 1280));
+  return [
+    { width: camWidth, height: camHeight, y: camY, keyframes: [{ t: 0, x: camX }] },
+    { width: gameWidth, height: gameHeight, y: 0, keyframes: [{ t: 0, x: Math.round((source.width - gameWidth) / 2) }] },
+  ];
+}
+
 // the layout table plus each layout's crops
 // `forced` is the review editor's layout override (SPEC-150 R8); split without two people becomes fill
 function planReframe(samples: readonly FaceSample[], source: Source, forced?: Layout): ReframePlan {
@@ -181,6 +216,12 @@ function planReframe(samples: readonly FaceSample[], source: Source, forced?: La
   const withFaces = samples.filter((sample) => sample.faces.length > 0).length;
   if (!forced && (samples.length === 0 || withFaces < MIN_PRESENCE * samples.length)) return { layout: "fit-blur", crops: [] };
   const tracks = rankTracks(buildTracks(samples));
+  // R13: a facecam wins in auto; forcing facecam without one falls back to fill
+  if (!forced || forced === "facecam") {
+    const facecam = findFacecam(tracks, samples.length);
+    if (facecam) return { layout: "facecam", crops: facecamCrops(facecam, source) };
+  }
+  if (forced === "facecam") forced = "fill";
   const [first, second] = tracks;
   const split = forced === "split" ? first !== undefined && second !== undefined : !forced && isSplit(first, second, samples.length, source);
   if (split && first && second) {

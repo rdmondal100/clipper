@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress: backend Done (edits, effective clip, IPC, clip jobs, export); review page next |
+| **Status** | In progress: backend Done; review page built and typechecked, not yet checked in the running app (needs a finished project, which needs an LLM) |
 | **Milestone** | M4 |
 | **Depends on** | SPEC-070, SPEC-080, SPEC-090, SPEC-100, SPEC-120, SPEC-130 |
 | **Code** | `src/main/pipeline/project/edits.ts`, `src/main/clips/` (IPC service), `src/renderer/src/pages/ReviewPage.tsx`, `components/review/*` |

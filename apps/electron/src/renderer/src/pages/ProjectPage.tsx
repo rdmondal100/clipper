@@ -12,6 +12,7 @@ import {
   RotateCw,
   Sparkles,
   Square,
+  SquarePen,
   Trash2,
   X,
 } from "lucide-react";
@@ -342,10 +343,16 @@ function ProjectPage({ id }: { id: string }) {
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">{strings.project.clipsTitle}</h2>
             {detail.clips.length > 0 ? (
-              <Button variant="outline" onClick={() => void api.invoke("project:open-folder", { id, sub: "exports" })}>
-                <FolderOpen />
-                {strings.project.openExports}
-              </Button>
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => void api.invoke("project:open-folder", { id, sub: "exports" })}>
+                  <FolderOpen />
+                  {strings.project.openExports}
+                </Button>
+                <Button onClick={() => go({ page: "review", projectId: id })}>
+                  <SquarePen />
+                  {strings.review.open}
+                </Button>
+              </div>
             ) : null}
           </div>
           {detail.clips.length === 0 ? (

@@ -55,6 +55,18 @@ async function makeTwoShotVideo(ffmpeg: string, out: string, seconds = 8) {
   ]);
 }
 
+// a game stream: moving test pattern as gameplay, a webcam overlay (portrait) in the bottom-right corner
+const FACECAM = { x: 1500, y: 640, height: 400 };
+async function makeGamingVideo(ffmpeg: string, out: string, seconds = 8) {
+  const width = (FACECAM.height * 4) / 5;
+  await ffmpegOk(ffmpeg, [
+    "-f", "lavfi", "-i", `testsrc2=s=${FRAME.width}x${FRAME.height}:r=30:d=${seconds}`,
+    "-loop", "1", "-i", join(PORTRAITS, "sunita.jpg"), ...AUDIO,
+    "-filter_complex", `[1:v]scale=${width}:${FACECAM.height}[cam];[0:v][cam]overlay=x=${FACECAM.x}:y=${FACECAM.y}:shortest=1[v]`,
+    "-map", "[v]", "-map", "2:a", "-t", String(seconds), ...ENCODE, "-c:a", "aac", out,
+  ]);
+}
+
 // slides-like: shapes and colour, no face
 async function makeNoFaceVideo(ffmpeg: string, out: string, seconds = 8) {
   await ffmpegOk(ffmpeg, [
@@ -64,4 +76,4 @@ async function makeNoFaceVideo(ffmpeg: string, out: string, seconds = 8) {
   ]);
 }
 
-export { FACE_IN, FACE_WIDTH, FRAME, makeNoFaceVideo, makeTwoShotVideo, makeWalkingVideo, TWO_SHOT, walkingFaceCenter, WALK_SEC };
+export { FACE_IN, FACE_WIDTH, FACECAM, FRAME, makeGamingVideo, makeNoFaceVideo, makeTwoShotVideo, makeWalkingVideo, TWO_SHOT, walkingFaceCenter, WALK_SEC };

@@ -70,6 +70,12 @@ function layoutFilter(input: RenderArgsInput) {
     const half = preset.height / 2;
     return `split=2[top][bottom];[top]${crop(first)},${scale(preset.width, half)}[t];[bottom]${crop(second)},${scale(preset.width, half)}[b];[t][b]vstack`;
   }
+  // R12: facecam panel 1080×640 over gameplay 1080×1280
+  if (reframe?.layout === "facecam" && first && second) {
+    const crop = (item: typeof first) => `crop=${item.width}:${item.height}:${item.keyframes[0]?.x ?? 0}:${item.y}`;
+    const top = Math.round(preset.height / 3);
+    return `split=2[cam][game];[cam]${crop(first)},${scale(preset.width, top)}[c];[game]${crop(second)},${scale(preset.width, preset.height - top)}[g];[c][g]vstack`;
+  }
   if (reframe?.layout === "fit-blur") {
     return (
       `split=2[bg][fg];[bg]scale=${preset.width}:${preset.height}:force_original_aspect_ratio=increase,crop=${preset.width}:${preset.height},` +

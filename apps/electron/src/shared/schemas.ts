@@ -254,7 +254,7 @@ const ClipEditsSchema = z.object({
   end: z.number().nonnegative().optional(),
   words: z.array(WordSchema).optional(), // edited caption words on clip time (R3)
   captionStyle: z.string().optional(),
-  layout: z.enum(["auto", "fill", "split", "fit-blur"]).optional(),
+  layout: z.enum(["auto", "fill", "split", "fit-blur", "facecam"]).optional(),
   status: z.enum(["kept", "discarded"]).optional(), // R10
   updatedAt: z.iso.datetime(),
 });
@@ -274,7 +274,7 @@ const FacesFileSchema = z.object({
 // SPEC-080: stages/reframe/<clipId>.json; x is the crop's left edge in source pixels
 const ReframeSchema = z.object({
   schemaVersion: z.literal(1),
-  layout: z.enum(["fill", "split", "fit-blur"]),
+  layout: z.enum(["fill", "split", "fit-blur", "facecam"]),
   sourceWidth: z.number().int().positive(),
   sourceHeight: z.number().int().positive(),
   crops: z.array(

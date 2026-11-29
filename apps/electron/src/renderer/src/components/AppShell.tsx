@@ -8,7 +8,7 @@ import { useNavStore } from "../store/navStore";
 function AppShell({ children }: { children: ReactNode }) {
   const route = useNavStore((store) => store.route);
   const go = useNavStore((store) => store.go);
-  const onProjects = route.page === "projects" || route.page === "project";
+  const onProjects = route.page === "projects" || route.page === "project" || route.page === "review";
 
   return (
     <div className="flex h-svh flex-col">

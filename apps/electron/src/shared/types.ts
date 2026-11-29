@@ -83,7 +83,7 @@ type ClipDetail = {
   proxy?: string; // media:// URL of the 480p proxy
   files: { presetId: PresetId; video: string; thumbnail: string }[]; // media:// URLs of the renders
   captionStyle: CaptionStyle; // resolved
-  layout: "auto" | "fill" | "split" | "fit-blur";
+  layout: "auto" | "fill" | "split" | "fit-blur" | "facecam";
   status?: "kept" | "discarded";
   edited: boolean;
   stale: boolean; // edited after the last render

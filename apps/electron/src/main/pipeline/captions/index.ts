@@ -43,7 +43,7 @@ async function runCaptions(deps: CaptionsDeps, ctx: StageContext, clipId: string
   const pages = buildPages(words, lang, duration);
   // SPEC-080: in a split the bottom half is a face, so the captions sit on the seam
   const reframe = await readJsonFile(dir.reframe(clipId), ReframeSchema, log);
-  const position = reframe?.layout === "split" ? "seam" : "bottom";
+  const position = reframe?.layout === "split" ? "seam" : reframe?.layout === "facecam" ? "below-facecam" : "bottom";
   // R9: an unknown style id (e.g. a preset removed from the file) warns once and uses the default
   const chosen = clip.edits?.captionStyle ?? project.settings.captionStyle; // SPEC-150: a per-clip style wins
   const { style, known } = resolveCaptionStyle(deps.captionStyles ?? BUILT_IN_CAPTION_STYLES, chosen);

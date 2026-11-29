@@ -13,7 +13,7 @@ const ClipPatchSchema = z.object({
   end: z.number().nonnegative().optional(),
   pageTexts: z.array(z.string().max(2000)).max(500).optional(),
   captionStyle: z.string().regex(/^[a-z0-9-]+$/).optional(),
-  layout: z.enum(["auto", "fill", "split", "fit-blur"]).optional(),
+  layout: z.enum(["auto", "fill", "split", "fit-blur", "facecam"]).optional(),
   status: z.enum(["kept", "discarded"]).optional(),
 });
 
