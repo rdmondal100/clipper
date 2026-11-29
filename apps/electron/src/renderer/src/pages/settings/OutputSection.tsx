@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "../../lib/api";
 import { strings } from "../../lib/strings";
+import { useProjectsStore } from "../../store/projectsStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { FormField, SaveBar, useSave } from "./shared";
 
@@ -23,6 +24,9 @@ function OutputSection({ view }: { view: SettingsView }) {
   const [captionStyle, setCaptionStyle] = useState(defaults.captionStyle ?? view.defaultCaptionStyle); // SPEC-090 R9
   // undefined: keep, null: back to the default folder
   const [root, setRoot] = useState<string | null | undefined>();
+  const [moveExisting, setMoveExisting] = useState(true); // SPEC-155 R20
+  const [moveNote, setMoveNote] = useState<string>();
+  const refreshProjects = useProjectsStore((store) => store.refresh);
   const save = useSave();
 
   useEffect(() => {
@@ -42,12 +46,23 @@ function OutputSection({ view }: { view: SettingsView }) {
   }
 
   function submit() {
-    void save.run(() =>
-      update({
+    const moving = root !== undefined && moveExisting;
+    setMoveNote(undefined);
+    void save.run(async () => {
+      const saved = await update({
         defaults: { presets, clipCount: Number(clipCount), minSec: Number(minSec), maxSec: Number(maxSec), captionStyle },
         ...(root !== undefined ? { projectsRoot: root } : {}),
-      }),
-    );
+      });
+      if (!saved.ok || !moving) return saved;
+      // R20: the folder is saved first, so new projects go there even if a move fails
+      const target = useSettingsStore.getState().view?.projectsRoot;
+      if (!target) return saved;
+      const moved = await api.invoke("project:move-all", { root: target });
+      await refreshProjects();
+      if (!moved.ok) return moved;
+      setMoveNote(strings.settings.movedProjects(moved.moved, moved.failed));
+      return { ok: true };
+    });
   }
 
   return (
@@ -117,6 +132,13 @@ function OutputSection({ view }: { view: SettingsView }) {
             </Button>
           ) : null}
         </div>
+        {root !== undefined ? (
+          <label className="flex items-center gap-2.5 pt-1 text-sm">
+            <Checkbox checked={moveExisting} onCheckedChange={(checked) => setMoveExisting(checked === true)} />
+            {strings.settings.moveProjects}
+          </label>
+        ) : null}
+        {moveNote ? <p className="text-sm text-muted-foreground">{moveNote}</p> : null}
       </FormField>
 
       <SaveBar saving={save.saving} saved={save.saved} error={save.error} onSave={submit} />

@@ -159,6 +159,7 @@ type EventPayloadMapping = {
   "project:get": { request: { id: string }; response: ProjectDetail | null };
   "project:create": { request: { sourcePath: string; language: LanguageCode; settings: Project["settings"] }; response: Result<{ project: ProjectSummary }> };
   "project:delete": { request: { id: string }; response: Result };
+  "project:move-all": { request: { root: string }; response: Result<{ moved: number; failed: string[] }> }; // SPEC-155 R21
   "project:open-folder": { request: { id: string; sub?: "exports" }; response: Result };
   "clip:reveal": { request: { projectId: string; file: string }; response: Result };
   "clip:open": { request: { projectId: string; file: string }; response: Result };

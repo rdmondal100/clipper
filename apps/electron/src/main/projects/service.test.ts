@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../db";
 import type { Database } from "../db";
@@ -124,5 +124,44 @@ describe("project service (SPEC-120 R3, R4)", () => {
 
     await rm(source);
     expect((await projects.detail(created.project.id))?.sourceMissing).toBe(true);
+  });
+});
+
+describe("moving all projects (SPEC-155 R21, R22)", () => {
+  async function two() {
+    const { projects } = service();
+    const first = await projects.create({ sourcePath: source, language: "en", settings: SETTINGS });
+    const second = await projects.create({ sourcePath: source, language: "hi", settings: SETTINGS });
+    if (!first.ok || !second.ok) throw new Error("create failed");
+    return { projects, first: first.project, second: second.project };
+  }
+
+  it("moves projects into the new folder, updates the rows and leaves ones already there", async () => {
+    const { projects, first, second } = await two();
+    const target = join(root, "Elsewhere");
+    expect(await projects.moveAll(target)).toEqual({ ok: true, moved: 2, failed: [] });
+    expect(existsSync(first.dir)).toBe(false);
+    const rows = listProjectRows(db);
+    expect(rows.map((row) => row.dir).sort()).toEqual([join(target, basename(first.dir)), join(target, basename(second.dir))].sort());
+    expect((await projects.detail(first.id))?.language).toBe("en");
+    expect(await projects.moveAll(target)).toEqual({ ok: true, moved: 0, failed: [] });
+  });
+
+  it("moves nothing while a job is active", async () => {
+    const { first } = await two();
+    const { projects } = service({ hasActiveJob: (id) => id === first.id });
+    const result = await projects.moveAll(join(root, "Elsewhere"));
+    expect(result).toEqual({ ok: false, message: MESSAGES.busyMove });
+    expect(existsSync(first.dir)).toBe(true);
+  });
+
+  it("reports a taken name or a missing folder and still moves the rest", async () => {
+    const { projects, first, second } = await two();
+    const target = join(root, "Elsewhere");
+    await mkdir(join(target, basename(first.dir)), { recursive: true });
+    const result = await projects.moveAll(target);
+    expect(result).toEqual({ ok: true, moved: 1, failed: [first.name] });
+    expect(existsSync(first.dir)).toBe(true);
+    expect(existsSync(join(target, basename(second.dir), "project.json"))).toBe(true);
   });
 });

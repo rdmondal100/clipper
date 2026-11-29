@@ -30,6 +30,7 @@ const REQUEST_SCHEMAS: { [Key in InvokeChannel]: z.ZodType<RequestOf<Key>> | nul
   "project:get": z.object({ id: IdSchema }),
   "project:create": z.object({ sourcePath: z.string().min(1), language: LanguageCodeSchema, settings: ProjectSchema.shape.settings }),
   "project:delete": z.object({ id: IdSchema }),
+  "project:move-all": z.object({ root: z.string().min(1).max(1000) }),
   "project:open-folder": z.object({ id: IdSchema, sub: z.literal("exports").optional() }),
   "clip:reveal": z.object({ projectId: IdSchema, file: RelativeFileSchema }),
   "clip:open": z.object({ projectId: IdSchema, file: RelativeFileSchema }),

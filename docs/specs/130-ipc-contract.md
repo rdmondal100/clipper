@@ -41,6 +41,7 @@
 | `project:get` | `{ id }` → `ProjectDetail \| null` |
 | `project:create` | `{ sourcePath, language, settings }` → `Result<{ project: ProjectSummary }>` |
 | `project:delete` | `{ id }` → `Result` |
+| `project:move-all` | `{ root }` → `Result<{ moved, failed }>` (SPEC-155 R21) |
 | `project:open-folder` | `{ id, sub?: "exports" }` → `Result` |
 | `clip:reveal` | `{ projectId, file }` → `Result` (shows the file in Explorer; `file` is project-relative) |
 | `clip:open` | `{ projectId, file }` → `Result` (opens it in the default player) |

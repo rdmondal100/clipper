@@ -46,9 +46,14 @@ function listProjectRows(db: Database): ProjectRow[] {
   return (db.prepare("SELECT * FROM projects ORDER BY created_at DESC, id DESC").all() as RawProject[]).map(toProject);
 }
 
+// SPEC-155 R21: a project moved to another folder
+function updateProjectDir(db: Database, id: string, dir: string) {
+  db.prepare("UPDATE projects SET dir = ? WHERE id = ?").run(dir, id);
+}
+
 function deleteProjectRow(db: Database, id: string) {
   db.prepare("DELETE FROM projects WHERE id = ?").run(id);
 }
 
-export { deleteProjectRow, getProjectRow, insertProject, listProjectRows };
+export { deleteProjectRow, getProjectRow, insertProject, listProjectRows, updateProjectDir };
 export type { ProjectRow };

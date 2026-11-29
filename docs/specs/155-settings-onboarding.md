@@ -104,7 +104,7 @@ Final per-language defaults come from SPEC-180.
      each installed model, the recommended one marked, or a cloud provider. A missing model says
      "Put ggml-`<model>`.bin in `<modelsDir>`". Cloud transcription providers can be added with
      label, base URL (default Groq), model and key.
-  3. *Output*: default platforms, number of clips, length range, projects folder (folder picker).
+  3. *Output*: default platforms, number of clips, length range, projects folder (folder picker, R20).
   4. *Performance*: the detected profile, GPUs, RAM, threads, encoder and the reasons.
   5. *About*: app, Electron, Chromium and Node versions.
 - R11. Edits save on an explicit **Save** per form; errors from main are shown next to the form.
@@ -302,6 +302,34 @@ When a download is done the renderer refreshes `settings:get`, which re-reads th
   its models, **Use this model** set it active, Done summary correct, a reload went to Projects,
   **Run setup again** brought setup back. Test connection was not run in the wizard (slow on CPU;
   same component as Settings, already checked in M3).
+
+## Moving the projects folder (added 2026-11-30, owner's request)
+
+The owner wants to keep projects on another drive. Changing the folder used to affect only new
+projects, so existing ones stayed behind.
+
+- R20. Settings › Output shows a **Move my existing projects there too** checkbox (on by default)
+  while a new projects folder is picked. On Save, the folder is saved first, then
+  `project:move-all { root }` moves the projects.
+- R21. `project:move-all` moves every project folder that isn't already directly in `root` to
+  `root/<folder name>` and updates its row's `dir`. Same drive: rename. Another drive: copy, then
+  delete the old folder only after the row is updated, so a failure never loses a project.
+- R22. Nothing moves while any job is queued or running (`Result` error). A project whose folder is
+  missing, or whose target name is already taken, is skipped and named in `failed`; the rest still
+  move. The response is `Result<{ moved: number; failed: string[] }>`.
+- R23. Moving never touches the source video outside the project (a linked source keeps its path).
+
+### Acceptance (moving)
+
+- [x] Projects outside `root` move there, their rows point at the new folder and `detail` still
+  reads them; projects already in `root` are left alone.
+- [x] An active job refuses the move and moves nothing.
+- [x] A taken target name or a missing folder is reported in `failed`; the others still move.
+
+### Implementation notes (moving)
+
+- `projects/move.ts` (`moveFolder`: `rename`, falling back to `cp` + `rm` on `EXDEV`), used by
+  `ProjectService.moveAll`. The active-job check reuses `hasActiveJob` per project. No new dependencies.
 
 ## Open questions
 

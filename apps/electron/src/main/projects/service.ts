@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { rm } from "node:fs/promises";
-import { basename } from "node:path";
+import { mkdir, rm } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import type { LanguageCode } from "@shared/languages";
 import { mediaUrl } from "@shared/media";
 import { ClipsSchema, ExportMetaSchema } from "@shared/schemas";
@@ -9,7 +9,8 @@ import type { ClipResult, ProjectDetail, ProjectSummary, Result } from "@shared/
 import type { Database } from "../db";
 import type { Logger } from "../pipeline/log";
 import { checkSource, createProject, projectPaths, readJsonFile, readProject } from "../pipeline/project";
-import { deleteProjectRow, getProjectRow, insertProject, listProjectRows } from "./repo";
+import { moveFolder } from "./move";
+import { deleteProjectRow, getProjectRow, insertProject, listProjectRows, updateProjectDir } from "./repo";
 import type { ProjectRow } from "./repo";
 
 type ProjectServiceDeps = {
@@ -25,6 +26,7 @@ type CreateInput = { sourcePath: string; language: LanguageCode; settings: Proje
 const MESSAGES = {
   notFound: "This project no longer exists.",
   busy: "Stop the running job before deleting this project.",
+  busyMove: "Wait for the running jobs to finish (or cancel them) before moving projects.",
   createFailed: (reason: string) => `Couldn't create the project: ${reason}`,
 };
 
@@ -122,7 +124,33 @@ function createProjectService(deps: ProjectServiceDeps) {
     return { ...summary(row, clips), settings: project.settings, clips, sourceMissing: !source.ok };
   }
 
-  return { create, remove, list, detail, get: (id: string) => getProjectRow(db, id) };
+  // SPEC-155 R21, R22: bring every project into root; skipped ones are named, the rest still move
+  async function moveAll(root: string): Promise<Result<{ moved: number; failed: string[] }>> {
+    const rows = listProjectRows(db);
+    if (rows.some((row) => deps.hasActiveJob(row.id))) return { ok: false, message: MESSAGES.busyMove };
+    const target = resolve(root);
+    let moved = 0;
+    const failed: string[] = [];
+    for (const row of rows) {
+      if (resolve(dirname(row.dir)).toLowerCase() === target.toLowerCase()) continue;
+      const to = join(target, basename(row.dir));
+      if (!existsSync(row.dir) || existsSync(to)) {
+        failed.push(row.name);
+        continue;
+      }
+      try {
+        await mkdir(target, { recursive: true });
+        await moveFolder(row.dir, to, () => updateProjectDir(db, row.id, to));
+        moved += 1;
+      } catch (error) {
+        log.warn("moving a project failed", errorText(error));
+        failed.push(row.name);
+      }
+    }
+    return { ok: true, moved, failed };
+  }
+
+  return { create, remove, moveAll, list, detail, get: (id: string) => getProjectRow(db, id) };
 }
 
 type ProjectService = ReturnType<typeof createProjectService>;

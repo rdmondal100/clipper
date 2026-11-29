@@ -11,6 +11,7 @@ const INVOKE_CHANNELS = {
   "project:get": true,
   "project:create": true,
   "project:delete": true,
+  "project:move-all": true,
   "project:open-folder": true,
   "clip:reveal": true,
   "clip:open": true,

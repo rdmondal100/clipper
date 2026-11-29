@@ -240,7 +240,10 @@ const strings = {
 
     outputIntro: "Defaults for new projects. Each project keeps its own copy.",
     projectsFolder: "Projects folder",
-    projectsFolderHint: "New projects are created here. Existing projects stay where they are.",
+    projectsFolderHint: "New projects are created here.",
+    moveProjects: "Move my existing projects there too",
+    movedProjects: (moved: number, failed: string[]) =>
+      `Moved ${moved} project${moved === 1 ? "" : "s"}.${failed.length > 0 ? ` Couldn't move: ${failed.join(", ")}.` : ""}`,
     changeFolder: "Change…",
     resetFolder: "Use the default",
 

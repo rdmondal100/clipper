@@ -40,6 +40,7 @@ const RESULT_CHANNELS = new Set<InvokeChannel>([
   "media:frame",
   "project:create",
   "project:delete",
+  "project:move-all",
   "project:open-folder",
   "clip:reveal",
   "clip:open",
@@ -112,6 +113,7 @@ function createHandlers(services: IpcServices): Handlers {
       return created;
     },
     "project:delete": ({ id }) => projects.remove(id),
+    "project:move-all": ({ root }) => projects.moveAll(root),
     "project:open-folder": ({ id, sub }) => {
       const row = projects.get(id);
       if (!row) return { ok: false, message: MESSAGES.noProject };
