@@ -1,5 +1,5 @@
 import type { Preset, Reframe } from "@shared/schemas";
-import { xAt } from "../reframe/path";
+import { xAt } from "@shared/reframe";
 import { encoderArgs } from "./encoders";
 import type { Encoder } from "./encoders";
 
@@ -106,7 +106,9 @@ function renderArgs(input: RenderArgsInput): string[] {
     "-vf", videoFilter(input),
     ...encoderArgs(input.encoder),
     // R4: single-pass loudnorm; it resamples to 192 kHz internally, so set the output rate
-    "-af", `loudnorm=I=${preset.loudnessLUFS}:TP=${TRUE_PEAK}:LRA=${LOUDNESS_RANGE}`,
+    // aresample first: stream recordings drop audio packets; filling those gaps with silence by
+    // timestamp keeps audio in sync with the picture (without it, audio after a gap plays early)
+    "-af", `aresample=async=1:first_pts=0,loudnorm=I=${preset.loudnessLUFS}:TP=${TRUE_PEAK}:LRA=${LOUDNESS_RANGE}`,
     "-c:a", "aac", "-b:a", "192k", "-ar", String(AUDIO_RATE), "-ac", "2",
     "-map_metadata", "-1", "-map_chapters", "-1",
     "-movflags", "+faststart", "-f", "mp4", input.out,

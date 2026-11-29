@@ -32,7 +32,8 @@ function ingestArgs(input: IngestArgsInput): string[] {
     // ffmpeg applies rotation metadata before -vf (R5); -2 keeps the width even
     "-map", `0:${input.videoStream}`, "-map", audio, "-vf", `fps=${rate},scale=-2:${PROXY_HEIGHT}`, "-pix_fmt", "yuv420p",
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-g", String(gop),
-    "-c:a", "aac", "-b:a", "96k", ...(input.audioChannels > 2 ? ["-ac", "2"] : []),
+    // the review preview plays this file: fill audio gaps here too, or it drifts like the render did
+    "-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-b:a", "96k", ...(input.audioChannels > 2 ? ["-ac", "2"] : []),
     "-movflags", "+faststart", "-f", "mp4", input.proxyOut,
   ];
 }

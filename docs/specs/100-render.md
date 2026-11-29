@@ -97,3 +97,5 @@ Captions come from SPEC-090; the fonts folder from SPEC-170 must be passed as `f
 
 - Do we export one file per platform, or one file plus per-platform metadata? (Start: one file per
   selected preset; most presets are identical, so dedupe identical settings and copy.)
+
+- **A/V sync (2026-11-29):** stream recordings (OBS, Twitch VODs) drop audio packets. The AAC encoder then packed the remaining samples together, and audio after a gap played early (0.49 s for a 0.5 s gap in `render/sync.test.ts`). Render and the ingest proxy now run `aresample=async=1:first_pts=0` before anything else, which fills gaps with silence by timestamp. The test also covers late-starting audio and dropped video frames. Ingest is now version 2 and render version 3, so existing projects re-render.

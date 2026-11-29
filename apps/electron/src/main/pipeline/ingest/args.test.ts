@@ -20,7 +20,7 @@ describe("ingestArgs", () => {
       "-f", "wav", BASE.audioOut,
       "-map", "0:0", "-map", "0:1", "-vf", "fps=30000/1001,scale=-2:480", "-pix_fmt", "yuv420p",
       "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-g", "29",
-      "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-f", "mp4", BASE.proxyOut,
+      "-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-f", "mp4", BASE.proxyOut,
     ]);
   });
 

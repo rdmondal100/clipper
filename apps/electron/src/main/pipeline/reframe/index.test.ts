@@ -17,7 +17,7 @@ import { createRenderStage } from "../render";
 import { createRunner } from "../runner";
 import type { StageContext } from "../stage";
 import { makeNoFaceVideo, makeTwoShotVideo, makeWalkingVideo, walkingFaceCenter } from "./fixtureVideos";
-import { xAt } from "./path";
+import { xAt } from "@shared/reframe";
 import { createReframeStage, MESSAGES } from ".";
 
 const APP_DIR = join(import.meta.dirname, "..", "..", "..", "..");

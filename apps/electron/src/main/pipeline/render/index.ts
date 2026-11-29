@@ -134,7 +134,7 @@ async function runRender(deps: RenderDeps, ctx: StageContext, clipId: string) {
 function createRenderStage(deps: RenderDeps): Stage {
   return {
     name: "render",
-    version: 2, // SPEC-080 layouts
+    version: 3, // SPEC-080 layouts; audio gaps filled (A/V sync)
     perClip: true,
     readsSource: true,
     settingsKey: (project) => ({ presets: selectPresets(project.settings.presets, deps.presets) }),

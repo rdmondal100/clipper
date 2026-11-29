@@ -102,7 +102,7 @@ async function runIngest(deps: IngestDeps, ctx: StageContext) {
 function createIngestStage(deps: IngestDeps): Stage {
   return {
     name: "ingest",
-    version: 1,
+    version: 2, // proxy audio gaps filled (A/V sync)
     perClip: false,
     readsSource: true,
     settingsKey: () => null, // only the source matters, and it is already ingest's input (SPEC-020 R2)

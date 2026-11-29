@@ -1,10 +1,12 @@
 // SPEC-080: choose the layout and turn face tracks into crop windows with smooth paths. Pure.
+import { xAt } from "@shared/reframe";
+import type { Keyframe } from "@shared/reframe";
 import type { FaceSample } from "../../media/faces";
 import { buildTracks, median, rankTracks } from "./tracks";
 import type { Track } from "./tracks";
 
 type Layout = "fill" | "split" | "fit-blur";
-type Keyframe = { t: number; x: number; cut?: true }; // x: crop left edge, source pixels; t: seconds into the clip; cut: jump here
+
 type Crop = { width: number; height: number; y: number; keyframes: Keyframe[] };
 type ReframePlan = { layout: Layout; crops: Crop[] };
 type Source = { width: number; height: number; durationSec: number };
@@ -186,16 +188,6 @@ function planReframe(samples: readonly FaceSample[], source: Source, forced?: La
     return { layout: "split", crops: [splitCrop(left as Track, source), splitCrop(right as Track, source)] };
   }
   return { layout: "fill", crops: [first ? followPath(tracks, 0, source) : centredCrop(source)] };
-}
-
-// crop left edge at time t: linear between keyframes, held at the ends (render's sendcmd uses this)
-function xAt(keyframes: readonly Keyframe[], t: number) {
-  const after = keyframes.findIndex((key) => key.t >= t);
-  if (after <= 0) return (keyframes[after === 0 ? 0 : keyframes.length - 1] as Keyframe).x;
-  const a = keyframes[after - 1] as Keyframe;
-  const b = keyframes[after] as Keyframe;
-  if (b.cut) return t >= b.t ? b.x : a.x; // R4b: hold, then jump
-  return Math.round(a.x + ((b.x - a.x) * (t - a.t)) / (b.t - a.t));
 }
 
 export { centredCrop, fillSize, MAX_SPEED, planReframe, simplify, xAt };
