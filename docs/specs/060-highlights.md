@@ -42,6 +42,8 @@ Vision models looking at frames. Learning from what users posted (later).
 
 ## Rules
 
+> SPEC-200 extends this stage: user timestamps come first and the result is topped up to `clipCount` with low-score fillers.
+
 **Windows (map-reduce so any length works)**
 
 - R1. Split segments into windows by **token budget**, not minutes:

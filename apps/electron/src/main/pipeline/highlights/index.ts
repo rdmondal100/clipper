@@ -6,6 +6,7 @@ import type { StructuredAI } from "../../ai/types";
 import { readJsonFile, writeJsonAtomic } from "../project";
 import type { Stage, StageContext } from "../stage";
 import { PROMPT_VERSION, renderMapPrompt, renderRankPrompt } from "./prompts";
+import { fillerCandidates, manualCandidates, overlaps } from "./fill";
 import { applyRankPicks, dedupe, finalize, loudnessStats, scoreCandidate, sortByTotal } from "./rank";
 import type { Scored } from "./rank";
 import { lacksNativeScript, validateCandidates } from "./validate";
@@ -30,11 +31,13 @@ const MESSAGES = {
   windowInvalid: (n: number) => `Part ${n} of the video gave no usable clips, even after a retry`,
   windowOverflow: (n: number) => `Part ${n} of the video was skipped: it is still too long for the model's context window`,
   windowScript: (n: number, language: string) => `Part ${n}: some titles are not written in ${language}`,
+  manualSkipped: (n: number) => `${n} of your timestamps were skipped: outside the video or overlapping another one`,
+  filled: (n: number) => `${n} lower-scoring clip(s) were added to reach the number of clips you asked for`,
 };
 
 type Usage = { calls: number; inputTokens: number; outputTokens: number };
 
-async function runHighlights(ai: StructuredAI, ctx: StageContext) {
+async function runHighlights(ai: StructuredAI | undefined, ctx: StageContext) {
   const { dir, project, log, signal } = ctx;
   const lang = project.language;
   const { clipCount, minSec, maxSec, contentType } = project.settings;
@@ -47,9 +50,15 @@ async function runHighlights(ai: StructuredAI, ctx: StageContext) {
   const usage: Usage = { calls: 0, inputTokens: 0, outputTokens: 0 };
   const warnings: string[] = [];
   const base = { lang, minSec, maxSec, ...(contentType ? { contentType } : {}) };
+  // SPEC-200 R4–R6: the user's own timestamps come first and count toward clipCount
+  const manual = manualCandidates(project.settings.manualClips ?? [], allSegments, lang);
+  if (manual.skipped > 0) warnings.push(MESSAGES.manualSkipped(manual.skipped));
+  const remaining = Math.max(0, clipCount - manual.kept.length);
+  if (remaining > 0 && !ai) throw new Error(MESSAGES.noAi);
 
   // R12: every call goes through here, so usage sums them all
   async function call<T>(request: { system: string; prompt: string }, schema: z.ZodType<T>, maxOutputTokens: number) {
+    if (!ai) throw new Error(MESSAGES.noAi);
     usage.calls += 1;
     const result = await ai.generate<T>({ ...request, schema, temperature: TEMPERATURE, maxOutputTokens, signal });
     signal.throwIfAborted();
@@ -123,9 +132,9 @@ async function runHighlights(ai: StructuredAI, ctx: StageContext) {
   }
 
   // R10: one rank call only when there are clearly too many to choose from
-  async function rank(pool: Scored[]): Promise<Scored[]> {
+  async function rank(pool: Scored[], count: number): Promise<Scored[]> {
     const sorted = sortByTotal(pool);
-    if (sorted.length <= 2 * clipCount) return sorted;
+    if (sorted.length <= 2 * count) return sorted;
     const textOf = new Map(allSegments.map((segment) => [segment.id, segment.text]));
     const lines = sorted.map((candidate, index) => ({
       index,
@@ -134,36 +143,45 @@ async function runHighlights(ai: StructuredAI, ctx: StageContext) {
       total: candidate.total,
       firstText: truncateGraphemes(textOf.get(candidate.startSegmentId) ?? "", RANK_FIRST_TEXT_GRAPHEMES, lang),
     }));
-    const result = await call(renderRankPrompt(clipCount, lines), RankResponseSchema, RANK_MAX_OUTPUT_TOKENS);
-    const picked = result.ok ? applyRankPicks(sorted, result.value.picks, clipCount) : undefined;
+    const result = await call(renderRankPrompt(count, lines), RankResponseSchema, RANK_MAX_OUTPUT_TOKENS);
+    const picked = result.ok ? applyRankPicks(sorted, result.value.picks, count) : undefined;
     if (picked) return picked;
     warnings.push(MESSAGES.rankFallback);
     return sorted;
   }
 
-  // R1: the prompt's own size comes off the window budget
-  const empty = renderMapPrompt({ ...base, segments: [] });
-  const budget = windowBudget(ai.contextTokens, estimateTokens(empty.system + empty.prompt, lang));
-  const windows = buildWindows(allSegments, lang, budget);
-  log.info(`Highlights: ${allSegments.length} segments in ${windows.length} window(s), ${budget}-token budget, ${ai.model}`);
-
   const found: ValidCandidate[] = [];
-  for (const window of windows) {
-    found.push(...(await mapWindow(window.segments, window.index, budget, 0)));
-    ctx.progress((window.index + 1) / (windows.length + 1));
+  // SPEC-200 R5: enough user timestamps means no LLM call at all
+  if (ai && remaining > 0) {
+    // R1: the prompt's own size comes off the window budget
+    const empty = renderMapPrompt({ ...base, segments: [] });
+    const budget = windowBudget(ai.contextTokens, estimateTokens(empty.system + empty.prompt, lang));
+    const windows = buildWindows(allSegments, lang, budget);
+    log.info(`Highlights: ${allSegments.length} segments in ${windows.length} window(s), ${budget}-token budget, ${ai.model}`);
+    for (const window of windows) {
+      found.push(...(await mapWindow(window.segments, window.index, budget, 0)));
+      ctx.progress((window.index + 1) / (windows.length + 1));
+    }
   }
 
   const stats = loudnessStats(loudness.dbfs, loudness.windowSec);
-  const unique = dedupe(found.map((candidate) => scoreCandidate(candidate, stats)));
-  const candidates = finalize((await rank(unique)).slice(0, clipCount));
+  const scored = found.map((candidate) => scoreCandidate(candidate, stats)).filter((candidate) => !manual.kept.some((kept) => overlaps(kept, candidate)));
+  const unique = dedupe(scored);
+  const picked = remaining > 0 ? (await rank(unique, remaining)).slice(0, remaining) : [];
+  // SPEC-200 R2: always deliver the asked-for count — low-score fillers first, then near-duplicates
+  const fillers = fillerCandidates({ segments: allSegments, taken: [...manual.kept, ...picked], need: remaining - picked.length, minSec, maxSec, stats, lang });
+  const overlapping = sortByTotal(scored.filter((candidate) => !unique.includes(candidate))).slice(0, Math.max(0, remaining - picked.length - fillers.length));
+  const extra = fillers.length + overlapping.length;
+  if (extra > 0) warnings.push(MESSAGES.filled(extra));
+  const candidates = finalize([...manual.kept, ...picked, ...fillers, ...overlapping]);
   if (candidates.length === 0) warnings.push(MESSAGES.noClips);
   // counts only: titles are transcript-derived and stay out of the logs
-  log.info(`Highlights: ${found.length} found, ${unique.length} after removing overlaps, ${candidates.length} kept; ${usage.calls} LLM call(s)`);
+  log.info(`Highlights: ${manual.kept.length} manual, ${found.length} found, ${unique.length} after removing overlaps, ${picked.length} picked, ${extra} added; ${usage.calls} LLM call(s)`);
   for (const warning of warnings) log.warn(warning);
 
   await writeJsonAtomic(
     dir.candidates,
-    CandidatesSchema.parse({ schemaVersion: 1, promptVersion: PROMPT_VERSION, provider: ai.id, model: ai.model, candidates, warnings, usage }),
+    CandidatesSchema.parse({ schemaVersion: 1, promptVersion: PROMPT_VERSION, provider: ai?.id ?? "manual", model: ai?.model ?? "manual", candidates, warnings, usage }),
   );
   ctx.progress(1);
   return { outputs: [dir.candidates] };
@@ -173,7 +191,7 @@ async function runHighlights(ai: StructuredAI, ctx: StageContext) {
 function createHighlightsStage(deps: HighlightsDeps): Stage {
   return {
     name: "highlights",
-    version: 1,
+    version: 2, // SPEC-200: guaranteed count, user timestamps
     perClip: false,
     readsSource: false,
     settingsKey: (project) => ({
@@ -182,12 +200,13 @@ function createHighlightsStage(deps: HighlightsDeps): Stage {
       minSec: project.settings.minSec,
       maxSec: project.settings.maxSec,
       contentType: project.settings.contentType ?? null,
+      manualClips: project.settings.manualClips ?? null, // SPEC-200
       promptVersion: PROMPT_VERSION, // R5
       provider: deps.ai?.id ?? null,
       model: deps.ai?.model ?? null,
       contextTokens: deps.ai?.contextTokens ?? null, // changes the windows
     }),
-    run: (ctx) => (deps.ai ? runHighlights(deps.ai, ctx) : Promise.reject(new Error(MESSAGES.noAi))),
+    run: (ctx) => runHighlights(deps.ai, ctx),
   };
 }
 

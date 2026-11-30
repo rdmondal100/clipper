@@ -54,6 +54,10 @@ const strings = {
     wordHighlight: "word highlight",
     contentType: "Kind of video",
     contentTypeNone: "Not set",
+    timestamps: "Your own timestamps",
+    timestampsHint: "Found viral moments yourself or with another AI? Paste one range per line, e.g. \"12:30-13:15 Title\". Clipper cuts these first; the AI fills the rest.",
+    timestampsPlaceholder: "1:05 - 1:50 The big reveal\n12:30 - 13:15",
+    badTimestamp: (line: number, text: string) => `Line ${line} isn't a time range: "${text}"`,
     contentTypes: {
       podcast: "Podcast",
       lecture: "Lecture",
@@ -123,6 +127,7 @@ const strings = {
     sourceMissingNow: "The video can't be found where it was. Put it back to make clips again.",
     warnings: "Notes from this run",
     clipsTitle: "Your clips",
+    clipsSoFar: (done: number) => `Ready so far (${done})`,
     noClips: "This run made no clips. Try a longer video or another AI model.",
     openExports: "Open exports folder",
     openFolder: "Open project folder",

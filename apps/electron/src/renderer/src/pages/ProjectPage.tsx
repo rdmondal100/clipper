@@ -225,9 +225,11 @@ function ProjectPage({ id }: { id: string }) {
 
   // load on open, and again when a run ends (clips, thumbnails, a source that went missing)
   const finishedKey = job && job.status !== "running" && job.status !== "queued" ? `${job.id}:${job.status}` : "";
+  // SPEC-200 R1: each time the runner moves on, the clip it just rendered can be listed
+  const stepKey = job?.status === "running" ? `${job.stage ?? ""}:${job.clipId ?? ""}` : "";
   useEffect(() => {
     void load();
-  }, [load, finishedKey]);
+  }, [load, finishedKey, stepKey]);
 
   async function start() {
     setStarting(true);
@@ -296,6 +298,19 @@ function ProjectPage({ id }: { id: string }) {
       {detail.sourceMissing && !active ? <ErrorAlert>{strings.project.sourceMissingNow}</ErrorAlert> : null}
 
       {job && active ? <ProgressPanel job={job} /> : null}
+
+      {active && detail.clips.some((clip) => clip.files.length > 0) ? (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold">{strings.project.clipsSoFar(detail.clips.filter((clip) => clip.files.length > 0).length)}</h2>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {detail.clips
+              .filter((clip) => clip.files.length > 0)
+              .map((clip) => (
+                <ClipCard key={clip.id} clip={clip} projectId={id} lang={detail.language} />
+              ))}
+          </div>
+        </section>
+      ) : null}
 
       {job?.status === "failed" ? (
         <Alert variant="destructive">

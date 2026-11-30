@@ -11,6 +11,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Textarea } from "@/components/ui/textarea";
+import { parseTimestamps } from "@shared/timestamps";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { FacecamChoice } from "@shared/facecam";
@@ -88,6 +90,7 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
   const [minSec, setMinSec] = useState("20");
   const [maxSec, setMaxSec] = useState("60");
   const [contentType, setContentType] = useState<string>(NO_CONTENT_TYPE);
+  const [timestamps, setTimestamps] = useState(""); // SPEC-200
   const [captionStyle, setCaptionStyle] = useState<string>(""); // SPEC-090 R9
   const [placement, setPlacement] = useState<FacecamChoice>("top"); // SPEC-085 R1
   const [markWebcam, setMarkWebcam] = useState(false);
@@ -137,6 +140,8 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
   const lengthOk = Number.isFinite(min) && Number.isFinite(max) && min > 0 && min < max;
   const countOk = Number.isInteger(count) && count >= 1 && count <= 30;
   const gaming = contentType === "gaming";
+  const parsedTimes = parseTimestamps(timestamps);
+  const timesError = parsedTimes.ok ? undefined : strings.newProject.badTimestamp(parsedTimes.line, parsedTimes.text);
   const needsBox = gaming && placement !== "none" && markWebcam && !webcamBox;
   // SPEC-140 R3: why the button is disabled, in one line
   const blocker = !sourcePath
@@ -147,6 +152,8 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
         ? strings.newProject.needPlatform
         : !lengthOk || !countOk
           ? strings.newProject.badLength
+          : timesError
+            ? timesError
           : needsBox
             ? strings.newProject.needWebcamBox
             : problems === undefined || problems.length > 0
@@ -168,6 +175,7 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
       maxSec: max,
       presets,
       ...(contentType !== NO_CONTENT_TYPE ? { contentType: contentType as ContentType } : {}),
+      ...(parsedTimes.ok && parsedTimes.clips.length > 0 ? { manualClips: parsedTimes.clips.slice(0, 30) } : {}),
       ...(captionStyle ? { captionStyle } : {}),
       // SPEC-085: only gaming projects carry a face reaction choice
       ...(gaming ? { facecam: { placement, ...(markWebcam && webcamBox && placement !== "none" ? { box: webcamBox } : {}) } } : {}),
@@ -307,6 +315,18 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
           </Field>
         </div>
       </div>
+
+      <Field label={`${strings.newProject.timestamps} (${strings.common.optional})`} hint={strings.newProject.timestampsHint}>
+        <Textarea
+          value={timestamps}
+          onChange={(event) => setTimestamps(event.target.value)}
+          placeholder={strings.newProject.timestampsPlaceholder}
+          rows={4}
+          className="font-mono text-sm"
+          aria-invalid={timesError ? true : undefined}
+        />
+        {timesError ? <p className="text-xs text-destructive">{timesError}</p> : null}
+      </Field>
 
       {gaming ? (
         <Card>

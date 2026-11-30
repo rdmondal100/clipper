@@ -12,6 +12,7 @@ import { createProject, readJsonFile, writeJsonAtomic } from "../project";
 import type { ProjectPaths } from "../project";
 import { createRunner } from "../runner";
 import { createHighlightsStage, MESSAGES } from ".";
+import { FILLER_REASON } from "./fill";
 import { PROMPT_VERSION, renderMapPrompt } from "./prompts";
 import { validateCandidates } from "./validate";
 import { estimateTokens, segmentLine } from "./windows";
@@ -56,14 +57,14 @@ function segmentsOf(count: number, text = (id: number) => `Sentence number ${id}
   return Array.from({ length: count }, (_, id) => ({ id, start: id * 10, end: id * 10 + 10, text: text(id), firstWord: id, lastWord: id }));
 }
 
-async function projectWith(language: LanguageCode, segments: Segment[], settings: { clipCount?: number; minSec?: number; maxSec?: number } = {}) {
+async function projectWith(language: LanguageCode, segments: Segment[], settings: { clipCount?: number; minSec?: number; maxSec?: number; manualClips?: { start: number; end: number; title?: string }[] } = {}) {
   const sourcePath = join(root, `source-${language}.mp4`);
   await writeFile(sourcePath, "not really a video");
   const { paths } = await createProject({
     root: join(root, "projects"),
     sourcePath,
     language,
-    settings: { clipCount: settings.clipCount ?? 10, minSec: settings.minSec ?? 20, maxSec: settings.maxSec ?? 60, presets: ["youtube-shorts"] },
+    settings: { clipCount: settings.clipCount ?? 10, minSec: settings.minSec ?? 20, maxSec: settings.maxSec ?? 60, presets: ["youtube-shorts"], ...(settings.manualClips ? { manualClips: settings.manualClips } : {}) },
   });
   await writeJsonAtomic(paths.segments, { schemaVersion: 1, segments });
   const seconds = segments.at(-1)?.end ?? 0;
@@ -74,8 +75,15 @@ async function projectWith(language: LanguageCode, segments: Segment[], settings
 async function highlights(paths: ProjectPaths, ai: StructuredAI | undefined) {
   const runner = createRunner({ stages: [createHighlightsStage({ ai })], log: silentLogger });
   const result = await runner.run(paths.dir, { signal: new AbortController().signal });
-  const candidates = await readJsonFile(paths.candidates, CandidatesSchema, silentLogger);
-  return { result, candidates };
+  const file = await readJsonFile(paths.candidates, CandidatesSchema, silentLogger);
+  // SPEC-200 fillers are tested on their own below; these tests look at what the LLM picked
+  const filled = file?.warnings.find((warning) => warning.includes("lower-scoring"));
+  const candidates = file && {
+    ...file,
+    candidates: file.candidates.filter((candidate) => candidate.reason !== FILLER_REASON),
+    warnings: file.warnings.filter((warning) => warning !== filled),
+  };
+  return { result, candidates, file };
 }
 
 function idsIn(prompt: string) {
@@ -131,7 +139,7 @@ describe("highlights stage", () => {
 
     expect(result.ok).toBe(true);
     expect(requests).toHaveLength(2);
-    expect(candidates?.warnings).toEqual([MESSAGES.windowInvalid(1), MESSAGES.noClips]);
+    expect(candidates?.warnings).toEqual([MESSAGES.windowInvalid(1)]);
     expect(candidates?.candidates).toEqual([]);
   });
 
@@ -150,7 +158,45 @@ describe("highlights stage", () => {
     const { result, candidates } = await highlights(paths, ai);
     expect(result.ok).toBe(true);
     expect(requests).toHaveLength(1); // an empty answer is valid, no retry
-    expect(candidates?.warnings).toEqual([MESSAGES.noClips]);
+    expect(candidates?.warnings).toEqual([]);
+  });
+
+  // SPEC-200 R2, R3: the asked-for count is always delivered, fillers titled in the video's script
+  it.each([
+    ["en", (id: number) => `Sentence number ${id} is here.`],
+    ["bn", (id: number) => `এটা বাক্য নম্বর ${id}।`],
+    ["hi", (id: number) => `यह वाक्य संख्या ${id} है।`],
+  ] as const)("tops up to clipCount with low-score fillers (%s)", async (language, text) => {
+    const paths = await projectWith(language, segmentsOf(40, text), { clipCount: 5 });
+    const { ai } = fakeAi(() => ({ value: { candidates: [pick(2, 4, { title: text(2), hook: text(2) })] } }));
+    const { file } = await highlights(paths, ai);
+    expect(file?.candidates).toHaveLength(5);
+    expect(file?.candidates[0]?.startSegmentId).toBe(2);
+    const fillers = file?.candidates.slice(1) ?? [];
+    expect(fillers.every((c) => c.reason === FILLER_REASON && c.total < 20 && c.end - c.start >= 20 && c.end - c.start <= 60)).toBe(true);
+    expect(fillers.every((c) => c.end <= 20 || c.start >= 50)).toBe(true); // never overlaps the LLM clip
+    const first = fillers[0]?.startSegmentId ?? -1;
+    expect(fillers[0]?.title.startsWith(text(first).normalize("NFC"))).toBe(true);
+    expect(file?.warnings).toContain(MESSAGES.filled(4));
+  });
+
+  // SPEC-200 R4, R6: user timestamps come first; overlapping LLM picks lose
+  it("puts manual timestamps first and drops LLM picks that overlap them", async () => {
+    const paths = await projectWith("en", segmentsOf(40), { clipCount: 3, manualClips: [{ start: 105, end: 135, title: "Mine" }, { start: 900, end: 950 }] });
+    const { ai } = fakeAi(() => ({ value: { candidates: [pick(11, 13), pick(30, 32)] } }));
+    const { file } = await highlights(paths, ai);
+    expect(file?.candidates.map((c) => [c.startSegmentId, c.endSegmentId, c.total])).toEqual([[10, 13, 100], [30, 32, 70], expect.anything()]);
+    expect(file?.candidates[0]?.title).toBe("Mine");
+    expect(file?.warnings).toContain(MESSAGES.manualSkipped(1));
+  });
+
+  // SPEC-200 R5
+  it("skips the LLM when manual timestamps already reach clipCount", async () => {
+    const paths = await projectWith("en", segmentsOf(40), { clipCount: 1, manualClips: [{ start: 0, end: 30 }] });
+    const { result, file } = await highlights(paths, undefined);
+    expect(result.ok).toBe(true);
+    expect(file?.candidates).toHaveLength(1);
+    expect(file?.usage.calls).toBe(0);
   });
 
   it("retries a Bangla window once when titles aren't in Bengali script, then keeps them with a warning", async () => {
@@ -259,7 +305,7 @@ describe("highlights stage", () => {
     const { result, candidates } = await highlights(paths, ai);
     expect(result.ok).toBe(true);
     expect(candidates?.warnings).toContain(MESSAGES.windowOverflow(1));
-    expect(candidates?.warnings.at(-1)).toBe(MESSAGES.noClips);
+    expect(candidates?.candidates).toEqual([]);
   });
 
   it("fails with the provider's message when it is unreachable", async () => {

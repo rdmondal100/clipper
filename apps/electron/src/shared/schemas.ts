@@ -50,6 +50,7 @@ const ProjectSchema = z.object({
     contentType: z.enum(["podcast", "lecture", "religious-talk", "tutorial", "vlog", "interview", "gaming", "other"]).optional(),
     captionStyle: z.string().optional(), // SPEC-090 R9: a caption-styles.json id; absent → the file's default
     facecam: FacecamSettingSchema.optional(), // SPEC-085: gaming projects only
+    manualClips: z.array(z.object({ start: z.number().nonnegative(), end: z.number().positive(), title: z.string().optional() })).max(30).optional(), // SPEC-200
   }),
   rights: z.object({ confirmedAt: z.iso.datetime(), url: z.string() }).optional(), // SPEC-190
 });
