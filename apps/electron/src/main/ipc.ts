@@ -24,7 +24,7 @@ type IpcServices = {
   settings: SettingsStore;
   keys: KeyStore;
   settingsView: () => Promise<SettingsView>;
-  preflight: (language: LanguageCode) => Promise<string[]>;
+  preflight: (language: LanguageCode, needsLlm?: boolean) => Promise<string[]>; // SPEC-200 R5
   testProvider: (providerId: string) => Promise<Result<{ report: ConnectionReport }>>;
   hardware: () => Promise<HardwareProfile>;
   models: ModelDownloader; // SPEC-155 M5
@@ -146,7 +146,7 @@ function createHandlers(services: IpcServices): Handlers {
     "job:list": () => jobs.list(),
     "job:start": ({ projectId }) => jobs.enqueue(projectId),
     "job:cancel": ({ jobId }) => jobs.cancel(jobId),
-    "job:preflight": async ({ language }) => ({ problems: await services.preflight(language) }),
+    "job:preflight": async ({ language, needsLlm }) => ({ problems: await services.preflight(language, needsLlm) }),
     "settings:get": () => services.settingsView(),
     "settings:update": async (patch) => {
       const saved = await settings.update(patch);

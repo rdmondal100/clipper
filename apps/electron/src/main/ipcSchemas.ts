@@ -45,7 +45,7 @@ const REQUEST_SCHEMAS: { [Key in InvokeChannel]: z.ZodType<RequestOf<Key>> | nul
   "job:list": null,
   "job:start": z.object({ projectId: IdSchema }),
   "job:cancel": z.object({ jobId: IdSchema }),
-  "job:preflight": z.object({ language: LanguageCodeSchema }),
+  "job:preflight": z.object({ language: LanguageCodeSchema, needsLlm: z.boolean().optional() }),
   "settings:get": null,
   "settings:update": SettingsPatchSchema,
   "provider:set-key": z.object({ providerId: IdSchema, key: z.string().max(10_000) }),

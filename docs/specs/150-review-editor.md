@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress: backend Done; review page built and typechecked, not yet checked in the running app (needs a finished project, which needs an LLM) |
+| **Status** | Done |
 | **Milestone** | M4 |
 | **Depends on** | SPEC-070, SPEC-080, SPEC-090, SPEC-100, SPEC-120, SPEC-130 |
 | **Code** | `src/main/pipeline/project/edits.ts`, `src/main/clips/` (IPC service), `src/renderer/src/pages/ReviewPage.tsx`, `components/review/*` |
@@ -126,11 +126,40 @@ One page, `ReviewPage`, reached from a project's clip list. It must work on a 13
       temp folder).
 - [x] IPC channels are declared in `shared/types.ts`, registered in `ipc.ts`, and return results,
       never throws (existing IPC contract test extended).
-- [ ] The review page renders 10 clips at 1366×768 without horizontal scrolling, and every control
+- [x] The review page renders 10 clips at 1366×768 without horizontal scrolling, and every control
       works by keyboard (checked in the running app, screenshots in the notes).
-- [ ] A Bangla caption edit with a conjunct looks the same in the preview and in the exported
+- [x] A Bangla caption edit with a conjunct looks the same in the preview and in the exported
       frame (checked by eye, screenshots in the notes).
 
 ## Implementation notes
 
-(filled in when done)
+**Checked in the running app on 2026-11-30** (built app driven by Playwright `_electron` from a
+throwaway scratch script, separate `--user-data-dir`, window content 1366×768). Project: the bn
+fixture `fixtures/bn/monologue.mp4` with 10 user timestamps (SPEC-200), so no LLM was needed.
+Whisper `small` was used to keep the run short; it writes Bangla audio in Devanagari, which is why
+the transcript in the screenshot isn't Bengali script (the real bn default is `large-v3-turbo`).
+This doesn't affect the layout or caption checks; the Bangla caption below was typed in by hand.
+
+- Layout: all 10 clips listed, no horizontal scroll (`scrollWidth` 1366), and no page scroll even
+  with the error alert showing. ![review at 1366×768](img/150-review-1366x768.png)
+- Keyboard, each checked by reading video/clip state before and after: Space/K play-pause, J/L ±5 s,
+  ←/→ previous/next word, ↑/↓ previous/next clip (playhead goes to the clip start), I/O trim (a
+  too-short trim is refused and the alert names the 20 s limit), R re-renders only that clip
+  (job log: 5 stages skipped, only `c01` files changed), E exports (10 files + `clips.txt`).
+  Typing a space in a caption field doesn't start playback. Tab reaches, in order: Back, each clip
+  (keep/discard), style, layout, each caption page, Reset, Re-render, Export. Reset works with Enter.
+- Bangla conjuncts: typed `ক্ষমা স্বপ্ন রক্ত` (ক্ষ, স্ব, প্ন, ক্ত) into page 1; the HTML preview and
+  the burned-in frame at 0.4 s show the same glyphs, font and lit word. Checked by eye by the agent,
+  a substitute for a native speaker's check (see roadmap ownership note).
+  ![preview](img/150-bn-caption-preview.png) ![rendered](img/150-bn-caption-rendered.png)
+
+Fixed during the check:
+- The layout picker was a five-button row that overflowed the inspector; it's now a Select.
+- The three-column grid had no row height, so a long clip list or the error alert scrolled the whole
+  page and hid the toolbar; `grid-rows-[minmax(0,1fr)]` makes each column scroll on its own.
+- Every transcript word was a Tab stop (hundreds per clip), burying the inspector; words now have
+  `tabIndex={-1}` (←/→ still walk them, clicks still seek).
+- ↑ to a clip whose end equals the playhead didn't jump to its start; switching clips now always
+  seeks to the start.
+- SPEC-200 bugs found here (job preflight demanding an LLM; back-to-back timestamps dropped) are
+  fixed and noted in SPEC-200.

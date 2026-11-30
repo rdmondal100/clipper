@@ -2,7 +2,7 @@ import { join } from "node:path";
 import type { AppSettings } from "@shared/schemas";
 import { describe, expect, it } from "vitest";
 import { defaultSettings } from "../settings/resolve";
-import { MESSAGES, preflight } from "./preflight";
+import { MESSAGES, needsLlm, preflight } from "./preflight";
 
 const BIN = join("C:", "Clipper", "bin");
 const MODELS = join("C:", "Clipper", "models");
@@ -40,6 +40,15 @@ describe("preflight (SPEC-120 R12)", () => {
 
   it("reports missing ffmpeg and whisper-cli and a missing LLM", async () => {
     expect(await check(defaultSettings(), "en", [join(MODELS, "ggml-small.bin")])).toEqual([MESSAGES.noFfmpeg(BIN), MESSAGES.noWhisper(BIN), MESSAGES.noLlm]);
+  });
+
+  it("asks for no LLM when the user's timestamps fill every clip (SPEC-200 R5)", async () => {
+    const files = [...ALL_BINS, join(MODELS, "ggml-small.bin")];
+    const result = await preflight("en", { settings: defaultSettings(), bins, modelsDir: MODELS, exists: (path) => files.includes(path), hasKey: async () => false, needsLlm: false });
+    expect(result).toEqual([]);
+    expect(needsLlm({ clipCount: 3, manualClips: [{}, {}, {}] })).toBe(false);
+    expect(needsLlm({ clipCount: 3, manualClips: [{}, {}] })).toBe(true);
+    expect(needsLlm({ clipCount: 3 })).toBe(true);
   });
 
   it("needs a key for a cloud LLM, not for Ollama", async () => {

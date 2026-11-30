@@ -182,7 +182,7 @@ type EventPayloadMapping = {
   "job:list": { request: void; response: Job[] };
   "job:start": { request: { projectId: string }; response: Result<{ job: Job }> };
   "job:cancel": { request: { jobId: string }; response: Result };
-  "job:preflight": { request: { language: LanguageCode }; response: { problems: string[] } };
+  "job:preflight": { request: { language: LanguageCode; needsLlm?: boolean }; response: { problems: string[] } };
   "settings:get": { request: void; response: SettingsView };
   "settings:update": { request: SettingsPatch; response: Result<{ settings: SettingsView }> };
   "provider:set-key": { request: { providerId: string; key: string }; response: Result };

@@ -1,9 +1,9 @@
-import type { AppSettings, CaptionStylesFile, Preset } from "@shared/schemas";
+import type { AppSettings, CaptionStylesFile, Preset, Project } from "@shared/schemas";
 import type { Job } from "@shared/types";
 import type { Bins } from "../media";
 import type { ProjectRow } from "../projects/repo";
 import { activeLlm, transcriptionConfig } from "../settings/resolve";
-import { preflight } from "./preflight";
+import { needsLlm, preflight } from "./preflight";
 import type { StartBuild } from "./queue";
 
 type StartDeps = {
@@ -16,17 +16,20 @@ type StartDeps = {
   presets: () => Promise<Preset[]>;
   captionStyles?: () => Promise<CaptionStylesFile>; // SPEC-090 R8
   exists: (path: string) => boolean;
+  projectSettings?: (dir: string) => Promise<Project["settings"] | undefined>; // SPEC-200 R5; absent → the LLM is needed
 };
 
 // SPEC-120 R6: everything the worker needs for this job; preflight problems fail it before it starts
 async function buildStartMessage(job: Job, project: ProjectRow, deps: StartDeps): Promise<StartBuild> {
   const settings = deps.settings();
+  const projectSettings = await deps.projectSettings?.(project.dir);
   const problems = await preflight(project.language, {
     settings,
     bins: deps.bins,
     modelsDir: deps.modelsDir,
     exists: deps.exists,
     hasKey: async (id) => (await deps.keys.get(id)) !== undefined,
+    needsLlm: projectSettings ? needsLlm(projectSettings) : true,
   });
   if (problems.length > 0) return { ok: false, message: problems.join(" ") };
 

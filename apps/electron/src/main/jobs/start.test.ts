@@ -51,4 +51,13 @@ describe("buildStartMessage (SPEC-120 R6)", () => {
     const build = await buildStartMessage(JOB, PROJECT, deps({}));
     expect(build).toEqual({ ok: false, message: `${MESSAGES.noKey("Groq")} ${MESSAGES.noKey("Anthropic")}` });
   });
+
+  it("starts with no LLM key when the project's own timestamps fill every clip (SPEC-200 R5)", async () => {
+    const manualClips = [{ start: 0, end: 30 }, { start: 40, end: 70 }];
+    const settings = { clipCount: 2, minSec: 20, maxSec: 60, presets: ["youtube-shorts" as const], manualClips };
+    const build = await buildStartMessage(JOB, PROJECT, { ...deps({ groq: "groq-key-456" }), projectSettings: async () => settings });
+    expect(build).toMatchObject({ ok: true, message: { llm: { config: { id: "a1" } } } });
+    const tooFew = await buildStartMessage(JOB, PROJECT, { ...deps({ groq: "groq-key-456" }), projectSettings: async () => ({ ...settings, clipCount: 3 }) });
+    expect(tooFew).toEqual({ ok: false, message: MESSAGES.noKey("Anthropic") });
+  });
 });

@@ -148,10 +148,13 @@ function ClipPreview({ clip, videoRef, time, onTime }: PreviewProps) {
     return () => cancelAnimationFrame(frame);
   }, [videoRef, onTime]);
 
-  // a new clip, or a trimmed start: jump there
+  // a new clip always starts at its start; a trim only moves the playhead if it fell outside
+  const shownClip = useRef(clip.id);
   useEffect(() => {
     const video = videoRef.current;
-    if (video && (video.currentTime < clip.start || video.currentTime > clip.end)) video.currentTime = clip.start;
+    const switched = shownClip.current !== clip.id;
+    shownClip.current = clip.id;
+    if (video && (switched || video.currentTime < clip.start || video.currentTime > clip.end)) video.currentTime = clip.start;
   }, [clip.id, clip.start, clip.end, videoRef]);
 
   // fits a 1366×768 screen with the trim bar below; the overlay scales from the measured height

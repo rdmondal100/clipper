@@ -126,6 +126,16 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
     setInitialized(true);
   }, [view, initialized]);
 
+  const count = Number(clipCount);
+  const min = Number(minSec);
+  const max = Number(maxSec);
+  const lengthOk = Number.isFinite(min) && Number.isFinite(max) && min > 0 && min < max;
+  const countOk = Number.isInteger(count) && count >= 1 && count <= 30;
+  const gaming = contentType === "gaming";
+  const parsedTimes = parseTimestamps(timestamps);
+  // SPEC-200 R5: enough of the user's own timestamps means no AI provider is needed
+  const llmNeeded = !(parsedTimes.ok && countOk && parsedTimes.clips.length >= count);
+
   // SPEC-120 R12: what would stop the job, for the chosen language; checked again when the window
   // regains focus, since the fix (a model file, a key) often happens outside this page
   useEffect(() => {
@@ -134,22 +144,14 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
       return;
     }
     let current = true;
-    const check = () => void api.invoke("job:preflight", { language }).then((result) => current && setProblems(result.problems));
+    const check = () => void api.invoke("job:preflight", { language, needsLlm: llmNeeded }).then((result) => current && setProblems(result.problems));
     check();
     window.addEventListener("focus", check);
     return () => {
       current = false;
       window.removeEventListener("focus", check);
     };
-  }, [language, view]);
-
-  const count = Number(clipCount);
-  const min = Number(minSec);
-  const max = Number(maxSec);
-  const lengthOk = Number.isFinite(min) && Number.isFinite(max) && min > 0 && min < max;
-  const countOk = Number.isInteger(count) && count >= 1 && count <= 30;
-  const gaming = contentType === "gaming";
-  const parsedTimes = parseTimestamps(timestamps);
+  }, [language, view, llmNeeded]);
   const timesError = parsedTimes.ok ? undefined : strings.newProject.badTimestamp(parsedTimes.line, parsedTimes.text);
   const needsBox = gaming && placement !== "none" && markWebcam && !webcamBox;
   // SPEC-140 R3: why the button is disabled, in one line

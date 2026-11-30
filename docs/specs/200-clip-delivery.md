@@ -33,10 +33,12 @@ R2. Highlights always returns `clipCount` candidates (or `manualClips.length` if
     as overlaps (near-duplicates are the last resort). Fillers score low (all rubric scores 1).
 R3. Filler titles and hooks are the first transcript words of the window (grapheme-safe), so they
     are in the video's language and script.
-R4. Each manual range becomes a candidate (start/end snapped outward to whole segments, total 100,
+R4. Each manual range becomes a candidate (start/end snapped outward to whole segments, but never
+    into a segment an earlier range already took, so back-to-back ranges both survive; total 100,
     title from the line or the first transcript words). Manual candidates come first, are never
     dropped by ranking, and LLM candidates overlapping them are removed.
-R5. When manual ranges already reach `clipCount`, no LLM call is made (and no LLM is needed).
+R5. When manual ranges already reach `clipCount`, no LLM call is made, and no LLM is needed: the
+    job preflight (SPEC-120 R12) and the New project form skip the "choose an AI provider" check.
 R6. Manual ranges outside the transcript, or with end ≤ start, are skipped with a warning.
 
 ## Language notes
@@ -54,7 +56,8 @@ conjuncts stay whole.
 - [x] `parseTimestamps` reads `m:ss`, `h:mm:ss`, separators `-`, `–`, `to`, titles, and reports bad lines.
 - [x] Highlights tops up to `clipCount` with low-score fillers when the LLM finds too few.
 - [x] Manual ranges become the first candidates; overlapping LLM picks are dropped.
-- [x] Enough manual ranges skip the LLM entirely.
+- [x] Enough manual ranges skip the LLM entirely, including the job preflight (`jobs/start.test.ts`).
+- [x] Back-to-back manual ranges stay separate clips (`highlights/index.test.ts`).
 - [x] The project page shows rendered clips while the job runs.
 
 ## Test plan
@@ -65,3 +68,7 @@ conjuncts stay whole.
 
 - Filler/manual logic lives in `highlights/fill.ts`; the stage's `settingsKey` includes `manualClips`.
 - No new dependencies.
+- Fixed 2026-11-30 (found while checking SPEC-150 in the app): the job preflight still demanded an
+  AI provider when the timestamps filled every clip, and back-to-back timestamps lost every second
+  range to outward snapping. `preflight` now takes `needsLlm` (`needsLlm(settings)` in
+  `jobs/preflight.ts`; start reads `project.json`; `job:preflight` takes an optional `needsLlm`).

@@ -13,6 +13,7 @@ type PreflightDeps = {
   modelsDir: string;
   exists: (path: string) => boolean;
   hasKey: (providerId: string) => Promise<boolean>;
+  needsLlm?: boolean; // SPEC-200 R5: false when the user's timestamps already reach clipCount; default true
 };
 
 const MESSAGES = {
@@ -45,6 +46,8 @@ async function preflight(language: LanguageCode, deps: PreflightDeps): Promise<s
     problems.push(MESSAGES.noKey(transcription.kind === "openai-compatible-transcription" ? transcription.label : transcription.id));
   }
 
+  // SPEC-200 R5: a project whose own timestamps fill every clip never calls the LLM
+  if (deps.needsLlm === false) return problems;
   const llm = activeLlm(settings);
   if (!llm) problems.push(MESSAGES.noLlm);
   else if (llmNeedsKey(llm) && !(await deps.hasKey(llm.id))) problems.push(MESSAGES.noKey(providerLabel(llm)));
@@ -52,5 +55,10 @@ async function preflight(language: LanguageCode, deps: PreflightDeps): Promise<s
   return problems;
 }
 
-export { MESSAGES, preflight };
+// SPEC-200 R5: the LLM is needed only when the user's timestamps don't already reach clipCount
+function needsLlm(settings: { clipCount: number; manualClips?: unknown[] | undefined }) {
+  return (settings.manualClips?.length ?? 0) < settings.clipCount;
+}
+
+export { MESSAGES, needsLlm, preflight };
 export type { PreflightDeps };

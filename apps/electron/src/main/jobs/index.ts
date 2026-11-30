@@ -3,9 +3,11 @@
 // Electron parts: spawning the worker, keeping the PC awake and the "clips are ready" notification.
 import { existsSync } from "node:fs";
 import { Notification, powerSaveBlocker } from "electron";
+import { ProjectSchema } from "@shared/schemas";
 import type { Job, JobProgress } from "@shared/types";
 import type { Database } from "../db";
 import type { Logger } from "../pipeline/log";
+import { projectPaths, readJsonFile } from "../pipeline/project";
 import type { ProjectRow } from "../projects/repo";
 import { createJobQueue } from "./queue";
 import { spawnWorker } from "./spawn";
@@ -48,7 +50,12 @@ function createAppJobs(deps: AppJobsDeps) {
   return createJobQueue({
     db: deps.db,
     spawnWorker: () => spawnWorker(deps.workerPath),
-    buildStart: (job, project) => buildStartMessage(job, project, { ...deps, exists: existsSync }),
+    buildStart: (job, project) =>
+      buildStartMessage(job, project, {
+        ...deps,
+        exists: existsSync,
+        projectSettings: async (dir) => (await readJsonFile(projectPaths(dir).project, ProjectSchema, deps.log))?.settings,
+      }),
     onChanged: deps.onChanged,
     onProgress: deps.onProgress,
     onBusyChange,

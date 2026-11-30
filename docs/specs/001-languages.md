@@ -134,7 +134,7 @@ Later (checked in the specs that use them):
 - [ ] Titles/hooks come back in the project's script for all three fixtures (SPEC-060).
 - [x] Mixed-script caption line renders correctly in all three fonts (SPEC-090: golden frames in
       `src/main/pipeline/captions/golden/`; the bn and hi test strings include "freelancing").
-- [ ] Renderer sets `lang` on transcript text (SPEC-150).
+- [x] Renderer sets `lang` on transcript text (SPEC-150: `TranscriptStrip` and caption inputs).
 
 ## Test plan
 

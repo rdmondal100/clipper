@@ -120,7 +120,8 @@ Worker → main:
   with a message that says what to do: ffmpeg/ffprobe missing; no active LLM; the active LLM is a
   cloud kind without a key; the language's transcription is local and whisper-cli or the model
   file `ggml-<model>.bin` is missing; the language's transcription is cloud and has no key. It is
-  pure (file checks and key status injected), so tests run without Electron.
+  pure (file checks and key status injected), so tests run without Electron. The LLM checks are
+  skipped when the project's own timestamps already reach `clipCount` (SPEC-200 R5).
 - R13. While a job runs, main holds `powerSaveBlocker.start("prevent-app-suspension")` and
   releases it when no job runs. When a job ends and the window isn't focused, a Windows
   notification says "Clips are ready" or "Making clips failed", with the project name.

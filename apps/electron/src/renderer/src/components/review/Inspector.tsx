@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { strings } from "../../lib/strings";
 
 const SAVE_DELAY_MS = 400; // R1
@@ -67,21 +66,20 @@ function Inspector({ clip, styles, onPatch, onReset, onRerender, onExport, expor
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label>{strings.review.layout}</Label>
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          size="sm"
-          value={clip.layout}
-          onValueChange={(layout) => layout && onPatch({ layout: layout as ClipDetail["layout"] })}
-          className="w-full"
-        >
-          {(["auto", "fill", "split", "fit-blur", "facecam"] as const).map((layout) => (
-            <ToggleGroupItem key={layout} value={layout} className="flex-1 text-xs">
-              {strings.review.layouts[layout]}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <Label htmlFor="clip-layout">{strings.review.layout}</Label>
+        {/* a select, not a button row: five labels don't fit the inspector at 1366×768 */}
+        <Select value={clip.layout} onValueChange={(layout) => onPatch({ layout: layout as ClipDetail["layout"] })}>
+          <SelectTrigger id="clip-layout" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(["auto", "fill", "split", "fit-blur", "facecam"] as const).map((layout) => (
+              <SelectItem key={layout} value={layout}>
+                {strings.review.layouts[layout]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {split ? <p className="text-xs text-muted-foreground">{strings.review.splitFallback}</p> : null}
       </div>
 

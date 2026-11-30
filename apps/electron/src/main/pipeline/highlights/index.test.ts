@@ -190,6 +190,15 @@ describe("highlights stage", () => {
     expect(file?.warnings).toContain(MESSAGES.manualSkipped(1));
   });
 
+  // SPEC-200 R4: a segment straddling two back-to-back ranges goes to the first; the second keeps the rest
+  it("keeps back-to-back manual timestamps as separate clips", async () => {
+    const paths = await projectWith("en", segmentsOf(40), { clipCount: 2, manualClips: [{ start: 0, end: 25 }, { start: 25, end: 50 }, { start: 22, end: 28 }] });
+    const { result, file } = await highlights(paths, undefined);
+    expect(result.ok).toBe(true);
+    expect(file?.candidates.slice(0, 2).map((c) => [c.startSegmentId, c.endSegmentId, c.total])).toEqual([[0, 2, 100], [3, 4, 100]]);
+    expect(file?.warnings).toContain(MESSAGES.manualSkipped(1));
+  });
+
   // SPEC-200 R5
   it("skips the LLM when manual timestamps already reach clipCount", async () => {
     const paths = await projectWith("en", segmentsOf(40), { clipCount: 1, manualClips: [{ start: 0, end: 30 }] });

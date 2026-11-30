@@ -36,6 +36,7 @@ function TranscriptStrip({ clip, time, onSeek }: { clip: ClipDetail; time: numbe
         <button
           key={index}
           type="button"
+          tabIndex={-1} // ←/→ walk the words (R5); a tab stop per word would bury the inspector
           onClick={() => onSeek(clip.start + word.s)}
           className={cn("rounded px-0.5 hover:bg-accent", t >= word.s && t < word.e && "bg-primary/20 text-foreground")}
         >
@@ -213,7 +214,7 @@ function ReviewPage({ projectId, initialClipId }: { projectId: string; initialCl
         </Alert>
       ) : null}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(200px,260px)_minmax(0,1fr)_minmax(240px,300px)] gap-4">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(200px,260px)_minmax(0,1fr)_minmax(240px,300px)] grid-rows-[minmax(0,1fr)] gap-4">
         <ReviewClipList clips={list} selected={selected} onSelect={setSelected} onStatus={(id, status) => void patch(id, { status })} />
 
         <div className="flex min-h-0 min-w-0 flex-col gap-3">

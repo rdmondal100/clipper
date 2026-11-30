@@ -117,8 +117,8 @@ async function start() {
     keys,
     settingsView: async () =>
       buildSettingsView(settings.get(), { keys, modelsDir: modelsDir(), defaultProjectsRoot: defaultProjectsRoot(), presets: await presets(), captionStyles: await captionStyles() }),
-    preflight: (language) =>
-      preflight(language, { settings: settings.get(), bins, modelsDir: modelsDir(), exists: existsSync, hasKey: async (id) => (await keys.get(id)) !== undefined }),
+    preflight: (language, needsLlm) =>
+      preflight(language, { settings: settings.get(), bins, modelsDir: modelsDir(), exists: existsSync, hasKey: async (id) => (await keys.get(id)) !== undefined, ...(needsLlm === undefined ? {} : { needsLlm }) }),
     testProvider: (providerId) => testProvider(providerId, { settings: settings.get(), keys, signal: AbortSignal.timeout(TEST_CONNECTION_TIMEOUT_MS) }),
     hardware: () => hardwareProfile(bins.ffmpeg),
     models: createModelDownloader({

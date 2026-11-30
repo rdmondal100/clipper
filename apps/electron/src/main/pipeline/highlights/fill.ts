@@ -42,8 +42,10 @@ function manualCandidates(manual: ManualClip[], segments: Segment[], lang: Langu
   const kept: Scored[] = [];
   let skipped = 0;
   for (const range of manual) {
-    const run = segments.filter((segment) => overlaps(segment, range));
-    if (run.length === 0 || kept.some((other) => overlaps(other, range))) {
+    // edges never snap into a segment an earlier range took, so back-to-back ranges both survive
+    const run = segments.filter((segment) => overlaps(segment, range) && !kept.some((other) => overlaps(other, segment)));
+    const contiguous = run.every((segment, index) => index === 0 || segment.id === (run[index - 1] as Segment).id + 1);
+    if (run.length === 0 || !contiguous) {
       skipped += 1;
       continue;
     }
