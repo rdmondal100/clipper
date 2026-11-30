@@ -28,7 +28,10 @@ const REQUEST_SCHEMAS: { [Key in InvokeChannel]: z.ZodType<RequestOf<Key>> | nul
   "media:frame": z.object({ sourcePath: z.string().min(1).max(1000), at: z.number().min(0).max(1) }),
   "project:list": null,
   "project:get": z.object({ id: IdSchema }),
-  "project:create": z.object({ sourcePath: z.string().min(1), language: LanguageCodeSchema, settings: ProjectSchema.shape.settings }),
+  "project:create": z.intersection(
+    z.union([z.object({ sourcePath: z.string().min(1) }), z.object({ importId: IdSchema })]),
+    z.object({ language: LanguageCodeSchema, settings: ProjectSchema.shape.settings }),
+  ),
   "project:delete": z.object({ id: IdSchema }),
   "project:move-all": z.object({ root: z.string().min(1).max(1000) }),
   "project:open-folder": z.object({ id: IdSchema, sub: z.literal("exports").optional() }),
@@ -53,6 +56,11 @@ const REQUEST_SCHEMAS: { [Key in InvokeChannel]: z.ZodType<RequestOf<Key>> | nul
   "model:cancel-download": z.object({ model: z.enum(WHISPER_MODELS) }),
   "model:downloads": null,
   "ollama:detect": z.object({ baseUrl: z.url().max(500).optional() }),
+  // SPEC-190 R1, R6: the rights box must be ticked, and only web links
+  "import:start": z.object({ url: z.url({ protocol: /^https?$/ }).max(2000), rightsConfirmed: z.literal(true) }),
+  "import:cancel": z.object({ importId: IdSchema }),
+  "import:current": null,
+  "import:update-downloader": null,
 };
 
 type Parsed<Key extends InvokeChannel> = { ok: true; request: RequestOf<Key> } | { ok: false; message: string };

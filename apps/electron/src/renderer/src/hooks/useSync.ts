@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { api } from "../lib/api";
+import { useImportStore } from "../store/importStore";
 import { useJobsStore } from "../store/jobsStore";
 import { useModelsStore } from "../store/modelsStore";
 import { useProjectsStore } from "../store/projectsStore";
@@ -15,6 +16,7 @@ function useSync() {
     void useProjectsStore.getState().refresh();
     void useSettingsStore.getState().refresh();
     void api.invoke("model:downloads").then(useModelsStore.getState().setAll);
+    void api.invoke("import:current").then(useImportStore.getState().set);
 
     const offChanged = api.on("job:changed", (job) => {
       useJobsStore.getState().upsert(job);
@@ -27,7 +29,9 @@ function useSync() {
       useModelsStore.getState().upsert(state);
       if (state.status === "done") void useSettingsStore.getState().refresh();
     });
+    const offImport = api.on("import:changed", (state) => useImportStore.getState().set(state)); // SPEC-190
     return () => {
+      offImport();
       offChanged();
       offProgress();
       offModel();

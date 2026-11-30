@@ -16,7 +16,7 @@ the language, start, watch the progress, open the clips.
 
 - The review editor (trim, caption edits, re-render one clip) — SPEC-150, M4. M3 only lists the
   finished clips and opens them.
-- URL import (SPEC-190, M5). "Detect the language for me" (SPEC-001 R2) — later.
+- URL import (SPEC-190, M5; built there as the Video field's Link tab). "Detect the language for me" (SPEC-001 R2) — later.
 - A time estimate before starting ("About 25 min on this PC"): it needs SPEC-180's measurements.
 - A tray icon. Closing during a job asks instead (R9).
 - A Bangla/Hindi UI (M6). Strings are English, all in `lib/strings.ts` (SPEC-001 R18).

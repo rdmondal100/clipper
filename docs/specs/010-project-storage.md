@@ -52,7 +52,9 @@ The database (SPEC-120). Cloud sync. Sharing projects between computers.
   have fixed ASCII names. (Some Windows CLI tools mishandle non-ASCII paths; only the source path
   may contain Bangla/Hindi characters.)
 - R3. The source video is referenced, not copied: `project.json` stores its absolute path, size and
-  mtime. A setting "Copy source into project" copies it to `media/source.<ext>` instead.
+  mtime. A setting "Copy source into project" copies it to `media/source.<ext>` instead. A URL
+  import (SPEC-190) is moved to `media/source.mp4` the same way, with `rights` in `project.json`;
+  its download waits in `<projectsRoot>/.imports/<id>/` until then.
 - R4. If the source is missing or its size/mtime changed, the project is marked `sourceMissing`
   and stages that read the source refuse to run until the user relinks it.
 - R5. Every JSON file has `schemaVersion` and is parsed with its Zod schema. A file that fails

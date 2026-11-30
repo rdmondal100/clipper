@@ -44,6 +44,30 @@ describe("runTool", () => {
     expect(Date.now() - started).toBeLessThan(2000);
   });
 
+  it("kills the children too with killTree (SPEC-190 R2)", async () => {
+    const controller = new AbortController();
+    let grandchild = 0;
+    const script = `const c = require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" }); console.log(c.pid); setInterval(() => {}, 1000);`;
+    const started = Date.now();
+    const running = runTool(NODE, ["-e", script], {
+      signal: controller.signal,
+      killTree: true,
+      onStdoutLine: (line) => {
+        grandchild = Number(line);
+        controller.abort();
+      },
+    });
+    await expect(running).rejects.toMatchObject({ name: "AbortError" });
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(grandchild).toBeGreaterThan(0);
+    expect(() => process.kill(grandchild, 0)).toThrow(); // gone
+  });
+
+  it("passes extra environment variables", async () => {
+    const result = await runTool(NODE, ["-e", "process.stdout.write(process.env.CLIPPER_TEST_VAR ?? '')"], { env: { CLIPPER_TEST_VAR: "হ্যাঁ" } });
+    expect(result.stdout).toBe("হ্যাঁ");
+  });
+
   it("rejects at once when the signal is already aborted", async () => {
     await expect(runTool(NODE, ["-e", ""], { signal: AbortSignal.abort() })).rejects.toMatchObject({ name: "AbortError" });
   });

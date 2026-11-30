@@ -82,6 +82,29 @@ const strings = {
     badLength: "The shortest length must be less than the longest.",
     fixProblems: "Fix the items above first.",
     needWebcamBox: "Mark the webcam, or let Clipper find it automatically.",
+    fromFile: "File",
+    fromLink: "Link",
+  },
+
+  // SPEC-190: always described as importing your own videos (R5)
+  urlImport: {
+    hint: "Import one of your own videos from YouTube, Facebook or another site.",
+    placeholder: "https://www.youtube.com/watch?v=…",
+    badUrl: "Paste a link that starts with http:// or https://.",
+    rights: "I own this video or have permission to clip it.",
+    rightsHint: "Clipping videos you don't own can break the site's rules and copyright law, and platforms hold back re-uploaded content.",
+    download: "Download",
+    downloading: "Downloading…",
+    finishing: "Finishing the download…",
+    cancel: "Cancel",
+    remove: "Use another link",
+    cancelled: "Download cancelled.",
+    needRights: "Tick the box to confirm you may clip this video.",
+    needDownload: "Download the video first.",
+    received: (mb: number, totalMb?: number) => (totalMb ? `${mb.toFixed(0)} of ${totalMb.toFixed(0)} MB` : `${mb.toFixed(0)} MB`),
+    update: "Update the downloader",
+    updating: "Updating…",
+    untitled: "Downloaded video",
   },
 
   // SPEC-085

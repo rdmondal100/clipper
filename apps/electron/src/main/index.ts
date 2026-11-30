@@ -10,6 +10,8 @@ import type { Database } from "./db";
 import { detectOllama } from "./ai/ollama";
 import { hardwareProfile } from "./hardware";
 import { grabFrame } from "./media/frame";
+import { downloadVideo, updateYtDlp } from "./media/ytdlp";
+import { createImportService } from "./imports";
 import { createModelDownloader } from "./models";
 import { createClipService, safeFolderName } from "./clips/service";
 import { registerIpc } from "./ipc";
@@ -38,6 +40,7 @@ import { createMainWindow, getMainWindow, showMainWindow } from "./window/mainWi
 const EXE = ".exe";
 const TEST_CONNECTION_TIMEOUT_MS = 10 * 60 * 1000; // several calls, each with SPEC-110 R4's own timeout
 const FRAME_TIMEOUT_MS = 30_000; // a huge or network file can take a while to seek
+const YTDLP_UPDATE_TIMEOUT_MS = 5 * 60 * 1000; // SPEC-190 R4: downloads a ~15 MB exe
 
 const QUIT_PROMPT = {
   message: "Clipper is still making clips. Quit anyway?",
@@ -85,11 +88,22 @@ async function start() {
     isWindowFocused: () => getMainWindow()?.isFocused() ?? false,
   });
 
+  // SPEC-190: URL import stages its downloads next to the projects, so moving one in is a rename
+  const imports = createImportService({
+    stagingRoot: () => join(projectsRoot(), ".imports"),
+    download: (options) => downloadVideo(bins, options),
+    update: () => updateYtDlp(bins.ytDlp, AbortSignal.timeout(YTDLP_UPDATE_TIMEOUT_MS)),
+    onChange: (state) => ipcBroadcast("import:changed", state),
+    log,
+  });
+  void imports.cleanup(); // R7
+
   const projects = createProjectService({
     db,
     projectsRoot,
     trashItem: (path) => shell.trashItem(path),
     hasActiveJob: (projectId) => jobs.hasActiveJob(projectId),
+    imports,
     log,
   });
 
@@ -117,6 +131,7 @@ async function start() {
       onChange: (state) => ipcBroadcast("model:download-changed", state),
     }),
     detectOllama: (baseUrl) => detectOllama(baseUrl ?? OLLAMA_DEFAULT_URL),
+    imports,
     // SPEC-085 R12: one frame is ~100 ms of ffmpeg, light enough for main
     frame: (sourcePath, at) => grabFrame(bins, sourcePath, at, app.getPath("temp"), AbortSignal.timeout(FRAME_TIMEOUT_MS)),
     window: getMainWindow,

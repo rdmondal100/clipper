@@ -34,12 +34,17 @@ const INVOKE_CHANNELS = {
   "model:cancel-download": true,
   "model:downloads": true,
   "ollama:detect": true,
+  "import:start": true,
+  "import:cancel": true,
+  "import:current": true,
+  "import:update-downloader": true,
 } as const satisfies Record<InvokeChannel, true>;
 
 const PUSH_CHANNELS = {
   "job:changed": true,
   "job:progress": true,
   "model:download-changed": true,
+  "import:changed": true,
 } as const satisfies Record<PushChannel, true>;
 
 function isInvokeChannel(name: string): name is InvokeChannel {

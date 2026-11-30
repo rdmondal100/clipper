@@ -114,6 +114,27 @@ describe("createProject", () => {
     expect([after.size, after.mtimeMs]).toEqual([before.size, before.mtimeMs]);
   });
 
+  it("moves a downloaded source in and stores the rights confirmation (SPEC-190 R1)", async () => {
+    const sourcePath = await makeSource(join(".imports", "x"), "source.mp4", "downloaded bytes");
+    const rights = { confirmedAt: "2026-11-30T10:00:00.000Z", url: "https://www.youtube.com/watch?v=abc" };
+    const { project, paths } = await createProject({ root, sourcePath, language: "bn", settings: SETTINGS, moveSource: true, rights, name: "আমার ভিডিও" });
+
+    expect(project.source).toMatchObject({ path: "media/source.mp4", copied: true });
+    expect(project.rights).toEqual(rights);
+    expect(existsSync(sourcePath)).toBe(false);
+    expect(await readFile(sourceFilePath(paths, project), "utf8")).toBe("downloaded bytes");
+    expect(await checkSource(paths, project)).toEqual({ ok: true });
+    expect(ProjectSchema.parse(JSON.parse(await readFile(paths.project, "utf8"))).rights).toEqual(rights);
+  });
+
+  it("leaves a downloaded source where it is when the project is invalid", async () => {
+    const sourcePath = await makeSource("dl", "source.mp4", "keep me");
+    await expect(
+      createProject({ root, sourcePath, language: "en", settings: SETTINGS, moveSource: true, rights: { confirmedAt: "not a date", url: "x" } }),
+    ).rejects.toThrow();
+    expect(await readFile(sourcePath, "utf8")).toBe("keep me");
+  });
+
   it("uses the name it is given, NFC-normalized", async () => {
     const sourcePath = await makeSource("in", "a.mp4");
     const { project } = await createProject({ root, sourcePath, language: "hi", settings: SETTINGS, name: "  क़िला  " });

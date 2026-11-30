@@ -1,12 +1,12 @@
 import { existsSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import type { LanguageCode } from "@shared/languages";
 import { mediaUrl } from "@shared/media";
 import { ClipsSchema, ExportMetaSchema } from "@shared/schemas";
 import type { Project } from "@shared/schemas";
-import type { ClipResult, ProjectDetail, ProjectSummary, Result } from "@shared/types";
+import type { ClipResult, CreateProjectRequest, ProjectDetail, ProjectSummary, Result } from "@shared/types";
 import type { Database } from "../db";
+import type { ImportService } from "../imports";
 import type { Logger } from "../pipeline/log";
 import { checkSource, createProject, projectPaths, readJsonFile, readProject } from "../pipeline/project";
 import { moveFolder } from "./move";
@@ -18,16 +18,19 @@ type ProjectServiceDeps = {
   projectsRoot: () => string; // from settings (SPEC-155), read at creation time
   trashItem: (path: string) => Promise<void>; // shell.trashItem in the app
   hasActiveJob: (projectId: string) => boolean;
+  imports?: Pick<ImportService, "finished" | "release">; // SPEC-190
   log: Logger;
 };
 
-type CreateInput = { sourcePath: string; language: LanguageCode; settings: Project["settings"] };
+type CreateInput = CreateProjectRequest;
 
 const MESSAGES = {
   notFound: "This project no longer exists.",
   busy: "Stop the running job before deleting this project.",
   busyMove: "Wait for the running jobs to finish (or cancel them) before moving projects.",
   createFailed: (reason: string) => `Couldn't create the project: ${reason}`,
+  importGone: "The downloaded video is gone. Download it again.",
+  untitled: "Imported video",
 };
 
 function errorText(error: unknown) {
@@ -79,11 +82,24 @@ function createProjectService(deps: ProjectServiceDeps) {
 
   async function create(input: CreateInput): Promise<Result<{ project: ProjectSummary }>> {
     let created: Awaited<ReturnType<typeof createProject>>;
+    const base = { root: deps.projectsRoot(), language: input.language, settings: input.settings };
+    // SPEC-190: a finished import is moved in, named after its title, with the rights confirmation
+    const imported = "importId" in input ? deps.imports?.finished(input.importId) : undefined;
+    if ("importId" in input && !imported) return { ok: false, message: MESSAGES.importGone };
     try {
-      created = await createProject({ root: deps.projectsRoot(), sourcePath: input.sourcePath, language: input.language, settings: input.settings });
+      created = imported
+        ? await createProject({
+            ...base,
+            sourcePath: imported.path,
+            moveSource: true,
+            name: imported.title || MESSAGES.untitled,
+            rights: { confirmedAt: imported.confirmedAt, url: imported.url },
+          })
+        : await createProject({ ...base, sourcePath: (input as { sourcePath: string }).sourcePath });
     } catch (error) {
       return { ok: false, message: MESSAGES.createFailed(errorText(error)) };
     }
+    if ("importId" in input) await deps.imports?.release(input.importId);
     const { project, paths } = created;
     const row: ProjectRow = { id: project.id, name: project.name, dir: paths.dir, language: project.language, sourcePath: project.source.path, createdAt: project.createdAt };
     try {

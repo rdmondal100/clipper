@@ -4,6 +4,7 @@ import type { LanguageCode } from "@shared/languages";
 import type { ConnectionReport, HardwareProfile, InvokeChannel, RequestOf, ResponseOf, Result, SettingsView } from "@shared/types";
 import { parseRequest } from "./ipcSchemas";
 import type { ClipService } from "./clips/service";
+import type { ImportService } from "./imports";
 import type { JobQueue } from "./jobs";
 import { resolveProjectFile } from "./mediaPath";
 import type { ModelDownloader } from "./models";
@@ -27,6 +28,7 @@ type IpcServices = {
   testProvider: (providerId: string) => Promise<Result<{ report: ConnectionReport }>>;
   hardware: () => Promise<HardwareProfile>;
   models: ModelDownloader; // SPEC-155 M5
+  imports: ImportService; // SPEC-190
   detectOllama: (baseUrl?: string) => Promise<OllamaStatus>;
   frame: (sourcePath: string, at: number) => Promise<Result<{ dataUrl: string; width: number; height: number }>>; // SPEC-085 R12
   window: () => BrowserWindow | null;
@@ -57,6 +59,9 @@ const RESULT_CHANNELS = new Set<InvokeChannel>([
   "provider:test",
   "model:download",
   "model:cancel-download",
+  "import:start",
+  "import:cancel",
+  "import:update-downloader",
 ]);
 
 const VIDEO_EXTENSIONS = ["mp4", "mov", "mkv", "webm", "avi", "m4v", "wmv", "flv", "ts", "mts", "m2ts", "3gp"];
@@ -168,6 +173,10 @@ function createHandlers(services: IpcServices): Handlers {
     },
     "model:downloads": () => services.models.states(),
     "ollama:detect": ({ baseUrl }) => services.detectOllama(baseUrl),
+    "import:start": ({ url }) => services.imports.start(url), // SPEC-190: progress comes as import:changed
+    "import:cancel": ({ importId }) => services.imports.cancel(importId),
+    "import:current": () => services.imports.current(),
+    "import:update-downloader": () => services.imports.updateDownloader(),
   };
 }
 

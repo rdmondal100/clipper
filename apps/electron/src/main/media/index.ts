@@ -3,7 +3,7 @@
 //   ffmpeg.ts / ffprobe.ts  SPEC-030, SPEC-100  (progress via -progress pipe:1, cancel via signal)
 //   whisper.ts              SPEC-040
 //   faces.ts                SPEC-080 (YuNet on onnxruntime-node, ADR-0009)
-//   ytdlp.ts                SPEC-190 (not built yet)
+//   ytdlp.ts                SPEC-190 (URL import: download, error kinds, self-update)
 
 type Bins = {
   ffmpeg: string;
@@ -20,4 +20,6 @@ export { parseFrameRate, parseProbe, probeMedia } from "./ffprobe";
 export type { ProbeInfo, ProbeResult } from "./ffprobe";
 export { runTool } from "./process";
 export type { ToolOptions, ToolResult } from "./process";
+export { downloadVideo, updateYtDlp } from "./ytdlp";
+export type { DownloadProgress, DownloadResult, YtDlpErrorKind } from "./ytdlp";
 export type { Bins };

@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { basename } from "node:path";
 
 type ToolOptions = {
@@ -7,6 +7,8 @@ type ToolOptions = {
   onStderrLine?: (line: string) => void; // stderr is streamed too (whisper-cli reports progress there), and still kept
   stderrLimit?: number; // characters of stderr to keep, from the end
   cwd?: string; // whisper-cli gets relative ASCII names from here (SPEC-040 R11)
+  env?: NodeJS.ProcessEnv; // added to the parent's environment
+  killTree?: boolean; // abort kills the child's children too (yt-dlp.exe unpacks into a second process, SPEC-190 R2)
 };
 
 type ToolResult = { exitCode: number | null; stdout: string; stderr: string };
@@ -33,6 +35,19 @@ function lineSplitter(onLine: (line: string) => void) {
   };
 }
 
+// Windows has no process groups; taskkill /T walks the tree while the parent still exists
+function killProcessTree(pid: number) {
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+    return;
+  }
+  try {
+    process.kill(-pid, "SIGKILL"); // detached, so the child leads its own group
+  } catch {
+    process.kill(pid, "SIGKILL");
+  }
+}
+
 // runs a command-line tool; resolves with its exit code, rejects only when it can't start or is aborted
 function runTool(bin: string, args: string[], options: ToolOptions = {}): Promise<ToolResult> {
   const { signal, onStdoutLine, onStderrLine } = options;
@@ -40,7 +55,21 @@ function runTool(bin: string, args: string[], options: ToolOptions = {}): Promis
 
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
-    const child = spawn(bin, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"], signal, cwd: options.cwd });
+    const tree = options.killTree === true;
+    const env = options.env ? { ...process.env, ...options.env } : undefined;
+    // with killTree we kill on abort ourselves: spawn's own kill would orphan the children first
+    const child = spawn(bin, args, {
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+      signal: tree ? undefined : signal,
+      cwd: options.cwd,
+      env,
+      detached: tree && process.platform !== "win32",
+    });
+    const onAbort = () => {
+      if (child.pid !== undefined && child.exitCode === null) killProcessTree(child.pid);
+    };
+    if (tree) signal?.addEventListener("abort", onAbort, { once: true });
     let stdout = "";
     let stderr = "";
     let failure: Error | undefined;
@@ -66,6 +95,7 @@ function runTool(bin: string, args: string[], options: ToolOptions = {}): Promis
 
     // "close" comes after the process has exited, so its files are unlocked before anyone cleans up
     child.on("close", (exitCode) => {
+      if (tree) signal?.removeEventListener("abort", onAbort);
       if (signal?.aborted) return reject(signal.reason instanceof Error ? signal.reason : failure);
       if (failure) return reject(failure);
       outLines?.flush();

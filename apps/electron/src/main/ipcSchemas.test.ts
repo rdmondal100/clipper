@@ -12,6 +12,8 @@ describe("IPC request schemas (SPEC-130 R1)", () => {
     expect(parseRequest("project:list", undefined)).toEqual({ ok: true, request: undefined });
     const settings = { clipCount: 5, minSec: 20, maxSec: 60, presets: ["tiktok"] };
     expect(parseRequest("project:create", { sourcePath: "D:/ভিডিও.mp4", language: "hi", settings })).toMatchObject({ ok: true });
+    expect(parseRequest("project:create", { importId: "imp-1", language: "bn", settings })).toMatchObject({ ok: true }); // SPEC-190
+    expect(parseRequest("import:start", { url: "https://www.youtube.com/watch?v=abc", rightsConfirmed: true })).toMatchObject({ ok: true });
   });
 
   it.each([
@@ -20,6 +22,12 @@ describe("IPC request schemas (SPEC-130 R1)", () => {
     ["project:get", { id: "" }],
     ["settings:update", { defaults: { presets: [], clipCount: 5, minSec: 20, maxSec: 60 } }],
     ["job:start", "p1"],
+    // SPEC-190 R1: the rights box must be ticked; R6: web links only
+    ["import:start", { url: "https://www.youtube.com/watch?v=abc" }],
+    ["import:start", { url: "https://www.youtube.com/watch?v=abc", rightsConfirmed: false }],
+    ["import:start", { url: "file:///C:/Windows/win.ini", rightsConfirmed: true }],
+    ["import:start", { url: "--exec=calc", rightsConfirmed: true }],
+    ["project:create", { language: "en", settings: { clipCount: 5, minSec: 20, maxSec: 60, presets: ["tiktok"] } }],
   ] as const)("rejects bad input for %s with a message", (channel, request) => {
     const parsed = parseRequest(channel, request);
     expect(parsed.ok).toBe(false);

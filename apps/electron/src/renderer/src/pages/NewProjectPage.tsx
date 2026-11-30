@@ -14,6 +14,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { parseTimestamps } from "@shared/timestamps";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { FacecamChoice } from "@shared/facecam";
 import { ErrorAlert } from "../components/ErrorAlert";
@@ -21,9 +22,11 @@ import { FacecamBoxPicker } from "../components/FacecamBoxPicker";
 import { FacecamPlacementPicker } from "../components/FacecamPlacementPicker";
 import type { Box } from "../lib/box";
 import { PrivacyLabel } from "../components/PrivacyLabel";
+import { UrlImport } from "../components/UrlImport";
 import { useFileDrop } from "../hooks/useFileDrop";
 import { api } from "../lib/api";
 import { strings } from "../lib/strings";
+import { useImportStore } from "../store/importStore";
 import { useNavStore } from "../store/navStore";
 import { useProjectsStore } from "../store/projectsStore";
 import { useSettingsStore } from "../store/settingsStore";
@@ -84,6 +87,12 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
   const view = useSettingsStore((store) => store.view);
   const go = useNavStore((store) => store.go);
   const [sourcePath, setSourcePath] = useState(initialPath);
+  // SPEC-190: back on this page mid-download (or after it), the link tab is where it shows
+  const [mode, setMode] = useState<"file" | "link">(() => (!initialPath && useImportStore.getState().current?.status !== undefined && useImportStore.getState().current?.status !== "cancelled" ? "link" : "file"));
+  const imported = useImportStore((store) => store.current);
+  const importDone = imported?.status === "done" ? imported : undefined;
+  // the video the rest of the form works with: the picked file, or the finished download
+  const activePath = mode === "file" ? sourcePath : importDone?.path;
   const [language, setLanguage] = useState<LanguageCode | undefined>();
   const [presets, setPresets] = useState<PresetId[]>([]);
   const [clipCount, setClipCount] = useState("10");
@@ -102,7 +111,7 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
   const { dragging, handlers } = useFileDrop(setSourcePath);
 
   // a box marked on another video means nothing for this one
-  useEffect(() => setWebcamBox(undefined), [sourcePath]);
+  useEffect(() => setWebcamBox(undefined), [activePath]);
 
   // pre-fill from the Output defaults and the last language, once the settings have arrived
   useEffect(() => {
@@ -144,8 +153,10 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
   const timesError = parsedTimes.ok ? undefined : strings.newProject.badTimestamp(parsedTimes.line, parsedTimes.text);
   const needsBox = gaming && placement !== "none" && markWebcam && !webcamBox;
   // SPEC-140 R3: why the button is disabled, in one line
-  const blocker = !sourcePath
-    ? strings.newProject.needVideo
+  const blocker = !activePath
+    ? mode === "link"
+      ? strings.urlImport.needDownload
+      : strings.newProject.needVideo
     : !language
       ? strings.newProject.needLanguage
       : presets.length === 0
@@ -166,7 +177,7 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
   }
 
   async function submit() {
-    if (blocker || !sourcePath || !language) return;
+    if (blocker || !activePath || !language) return;
     setBusy(true);
     setError(undefined);
     const settings: Project["settings"] = {
@@ -180,7 +191,8 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
       // SPEC-085: only gaming projects carry a face reaction choice
       ...(gaming ? { facecam: { placement, ...(markWebcam && webcamBox && placement !== "none" ? { box: webcamBox } : {}) } } : {}),
     };
-    const created = await api.invoke("project:create", { sourcePath, language, settings });
+    const source = mode === "link" && importDone ? { importId: importDone.id } : { sourcePath: activePath };
+    const created = await api.invoke("project:create", { ...source, language, settings });
     if (!created.ok) {
       setError(created.message);
       setBusy(false);
@@ -198,33 +210,44 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
       <h1 className="text-2xl font-semibold tracking-tight">{strings.newProject.title}</h1>
 
       <Field label={strings.newProject.video} hint={strings.newProject.videoHint}>
-        <div
-          {...handlers}
-          className={`flex items-center gap-4 rounded-xl border-2 border-dashed p-5 transition-colors ${dragging ? "border-primary bg-primary/5" : "border-border"}`}
-        >
-          {sourcePath ? (
-            <>
-              <FileVideo className="size-8 shrink-0 text-primary" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium" title={sourcePath}>
-                  {basename(sourcePath)}
-                </p>
-                <p className="truncate text-xs text-muted-foreground">{sourcePath}</p>
-              </div>
-              <Button variant="outline" onClick={() => void browse()}>
-                {strings.newProject.change}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Upload className="size-8 shrink-0 text-muted-foreground" />
-              <p className="flex-1 text-sm text-muted-foreground">{strings.newProject.dropHere}</p>
-              <Button variant="outline" onClick={() => void browse()}>
-                {strings.common.browse}
-              </Button>
-            </>
-          )}
-        </div>
+        <Tabs value={mode} onValueChange={(value) => setMode(value as "file" | "link")}>
+          <TabsList>
+            <TabsTrigger value="file">{strings.newProject.fromFile}</TabsTrigger>
+            <TabsTrigger value="link">{strings.newProject.fromLink}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="file">
+            <div
+              {...handlers}
+              className={`flex items-center gap-4 rounded-xl border-2 border-dashed p-5 transition-colors ${dragging ? "border-primary bg-primary/5" : "border-border"}`}
+            >
+              {sourcePath ? (
+                <>
+                  <FileVideo className="size-8 shrink-0 text-primary" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium" title={sourcePath}>
+                      {basename(sourcePath)}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">{sourcePath}</p>
+                  </div>
+                  <Button variant="outline" onClick={() => void browse()}>
+                    {strings.newProject.change}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Upload className="size-8 shrink-0 text-muted-foreground" />
+                  <p className="flex-1 text-sm text-muted-foreground">{strings.newProject.dropHere}</p>
+                  <Button variant="outline" onClick={() => void browse()}>
+                    {strings.common.browse}
+                  </Button>
+                </>
+              )}
+            </div>
+          </TabsContent>
+          <TabsContent value="link">
+            <UrlImport />
+          </TabsContent>
+        </Tabs>
       </Field>
 
       <Field label={strings.newProject.language} hint={strings.newProject.languageHint}>
@@ -348,7 +371,7 @@ function NewProjectPage({ initialPath }: { initialPath?: string }) {
                     {strings.facecam.manual}
                   </label>
                 </RadioGroup>
-                {markWebcam && sourcePath ? <FacecamBoxPicker sourcePath={sourcePath} box={webcamBox} onChange={setWebcamBox} /> : null}
+                {markWebcam && activePath ? <FacecamBoxPicker sourcePath={activePath} box={webcamBox} onChange={setWebcamBox} /> : null}
               </Field>
             ) : null}
           </CardContent>

@@ -14,6 +14,17 @@ type AppInfo = {
 // IPC can't carry thrown errors cleanly, so actions that can fail return a result
 type Result<T extends object = object> = ({ ok: true } & T) | { ok: false; message: string };
 
+// SPEC-190: the one URL import; main owns it and pushes every change
+type ImportState =
+  | { id: string; url: string; status: "downloading"; title?: string; receivedBytes: number; totalBytes?: number; fraction?: number }
+  | { id: string; url: string; status: "finishing"; title?: string }
+  | { id: string; url: string; status: "done"; title: string; path: string; sizeBytes: number }
+  | { id: string; url: string; status: "failed"; message: string; canUpdate: boolean }
+  | { id: string; url: string; status: "cancelled" };
+
+// project:create takes a picked file or a finished import (SPEC-190)
+type CreateProjectRequest = ({ sourcePath: string } | { importId: string }) & { language: LanguageCode; settings: Project["settings"] };
+
 // SPEC-120: a pipeline run for one project, as stored in the jobs table
 type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 
@@ -157,7 +168,7 @@ type EventPayloadMapping = {
   "media:frame": { request: { sourcePath: string; at: number }; response: Result<{ dataUrl: string; width: number; height: number }> }; // SPEC-085 R12
   "project:list": { request: void; response: ProjectSummary[] };
   "project:get": { request: { id: string }; response: ProjectDetail | null };
-  "project:create": { request: { sourcePath: string; language: LanguageCode; settings: Project["settings"] }; response: Result<{ project: ProjectSummary }> };
+  "project:create": { request: CreateProjectRequest; response: Result<{ project: ProjectSummary }> };
   "project:delete": { request: { id: string }; response: Result };
   "project:move-all": { request: { root: string }; response: Result<{ moved: number; failed: string[] }> }; // SPEC-155 R21
   "project:open-folder": { request: { id: string; sub?: "exports" }; response: Result };
@@ -182,6 +193,10 @@ type EventPayloadMapping = {
   "model:cancel-download": { request: { model: WhisperModel }; response: Result };
   "model:downloads": { request: void; response: ModelDownloadState[] };
   "ollama:detect": { request: { baseUrl?: string }; response: { running: boolean; models: string[] } };
+  "import:start": { request: { url: string; rightsConfirmed: true }; response: Result<{ importId: string }> }; // SPEC-190: progress comes by push
+  "import:cancel": { request: { importId: string }; response: Result };
+  "import:current": { request: void; response: ImportState | null };
+  "import:update-downloader": { request: void; response: Result<{ message: string }> }; // SPEC-190 R4
 };
 
 // main → renderer pushes (SPEC-120 R8)
@@ -189,6 +204,7 @@ type EventPushMapping = {
   "job:changed": Job;
   "job:progress": JobProgress;
   "model:download-changed": ModelDownloadState; // SPEC-155 R17
+  "import:changed": ImportState; // SPEC-190
 };
 
 type InvokeChannel = keyof EventPayloadMapping;
@@ -210,7 +226,9 @@ export type {
   AppInfo,
   Check,
   ConnectionReport,
+  CreateProjectRequest,
   HardwareProfile,
+  ImportState,
   KeyStatus,
   SettingsView,
   ClipperApi,

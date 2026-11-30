@@ -39,7 +39,7 @@
 | `dialog:pick-folder` | – → `string \| null` |
 | `project:list` | – → `ProjectSummary[]` (newest first) |
 | `project:get` | `{ id }` → `ProjectDetail \| null` |
-| `project:create` | `{ sourcePath, language, settings }` → `Result<{ project: ProjectSummary }>` |
+| `project:create` | `({ sourcePath } | { importId }) & { language, settings }` → `Result<{ project: ProjectSummary }>` (`importId`: SPEC-190) |
 | `project:delete` | `{ id }` → `Result` |
 | `project:move-all` | `{ root }` → `Result<{ moved, failed }>` (SPEC-155 R21) |
 | `project:open-folder` | `{ id, sub?: "exports" }` → `Result` |
@@ -57,6 +57,10 @@
 | `hardware:get-profile` | – → `HardwareProfile` |
 | **push** `job:changed` | `Job` |
 | **push** `job:progress` | `JobProgress` |
+
+SPEC-190 adds `import:start` (`{ url, rightsConfirmed: true }` → `Result<{ importId }>`),
+`import:cancel` (`{ importId }` → `Result`), `import:current` (– → `ImportState | null`),
+`import:update-downloader` (– → `Result<{ message }>`) and the push `import:changed` (`ImportState`).
 
 `ProjectSummary = { id, name, dir, language, sourceName, createdAt, clipCount, thumbnail?: string }`
 (`thumbnail` is a `media://` URL, the first exported clip's thumbnail).

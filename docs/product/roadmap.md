@@ -97,7 +97,7 @@ cloud transcription, and the UI says so.
 |---|---|
 | SPEC-170 | Installer, bundled binaries and fonts, licenses, auto-update |
 | SPEC-155 | Onboarding: hardware check, model downloads |
-| SPEC-190 | URL import with rights confirmation |
+| SPEC-190 | URL import with rights confirmation (Done, except the owner's manual check) |
 | SPEC-200 | Live clips while rendering, guaranteed clip count, user timestamps (Done) |
 
 **Exit check:** a clean Windows PC installs the app and makes clips with no manual setup.
