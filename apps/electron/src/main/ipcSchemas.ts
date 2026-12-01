@@ -40,6 +40,8 @@ const REQUEST_SCHEMAS: { [Key in InvokeChannel]: z.ZodType<RequestOf<Key>> | nul
   "clip:get": z.object({ projectId: IdSchema, clipId: IdSchema }),
   "clip:update": z.object({ projectId: IdSchema, clipId: IdSchema, patch: ClipPatchSchema }),
   "clip:reset": z.object({ projectId: IdSchema, clipId: IdSchema }),
+  "clip:undo": z.object({ projectId: IdSchema, clipId: IdSchema }),
+  "clip:redo": z.object({ projectId: IdSchema, clipId: IdSchema }),
   "clip:rerender": z.object({ projectId: IdSchema, clipIds: ClipIdsSchema }),
   "clip:export": z.object({ projectId: IdSchema, clipIds: ClipIdsSchema, folder: z.string().min(1).max(1000).optional() }),
   "job:list": null,

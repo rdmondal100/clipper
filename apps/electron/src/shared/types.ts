@@ -101,6 +101,8 @@ type ClipDetail = {
   gaming: boolean; // the project is a gaming live stream
   status?: "kept" | "discarded";
   edited: boolean;
+  canUndo: boolean; // SPEC-210 R5
+  canRedo: boolean;
   stale: boolean; // edited after the last render
   limits: { minSec: number; maxSec: number; durationSec: number };
 };
@@ -177,6 +179,8 @@ type EventPayloadMapping = {
   "clip:get": { request: { projectId: string; clipId: string }; response: Result<{ clip: ClipDetail }> };
   "clip:update": { request: { projectId: string; clipId: string; patch: ClipPatch }; response: Result<{ clip: ClipDetail }> };
   "clip:reset": { request: { projectId: string; clipId: string }; response: Result<{ clip: ClipDetail }> };
+  "clip:undo": { request: { projectId: string; clipId: string }; response: Result<{ clip: ClipDetail }> }; // SPEC-210 R5
+  "clip:redo": { request: { projectId: string; clipId: string }; response: Result<{ clip: ClipDetail }> };
   "clip:rerender": { request: { projectId: string; clipIds: string[] }; response: Result<{ job: Job }> };
   "clip:export": { request: { projectId: string; clipIds: string[]; folder?: string }; response: Result<{ folder: string; files: number }> };
   "job:list": { request: void; response: Job[] };

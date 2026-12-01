@@ -18,6 +18,8 @@ const INVOKE_CHANNELS = {
   "clip:get": true,
   "clip:update": true,
   "clip:reset": true,
+  "clip:undo": true,
+  "clip:redo": true,
   "clip:rerender": true,
   "clip:export": true,
   "job:list": true,

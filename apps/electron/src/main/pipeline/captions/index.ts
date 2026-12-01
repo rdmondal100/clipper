@@ -1,10 +1,11 @@
 import { captionAnchor } from "@shared/facecam";
 import { ClipsSchema, ReframeSchema, TranscriptSchema } from "@shared/schemas";
 import type { CaptionStylesFile, Preset, Project } from "@shared/schemas";
+import { editedDuration } from "@shared/timeMap";
 import { applyEdits, readEdits, readJsonFile, writeTextAtomic } from "../project";
 import type { Stage, StageContext } from "../stage";
 import { writeAss } from "./ass";
-import { buildPages, clipWords } from "./pages";
+import { buildPages, effectiveWords } from "./pages";
 import { BUILT_IN_CAPTION_STYLES, resolveCaptionStyle } from "./styles";
 
 type CaptionsDeps = { presets: Preset[]; captionStyles?: CaptionStylesFile }; // R8: absent → the M1 look
@@ -38,9 +39,9 @@ async function runCaptions(deps: CaptionsDeps, ctx: StageContext, clipId: string
   const clip = listed && applyEdits(listed, await readEdits(dir, clipId, log)); // SPEC-150: the user's edits win
   if (!clip) throw new Error(MESSAGES.noClip(clipId));
 
-  const duration = clip.end - clip.start;
-  // R1 / SPEC-150 R3: edited caption words (already on clip time) replace the transcript's
-  const words = clip.edits?.words ?? clipWords(transcript.words, clip.start, clip.end);
+  const duration = clip.edits ? editedDuration(clip.edits.main) : clip.end - clip.start;
+  // R1 / SPEC-150 R3 / SPEC-210 R4: edited caption words replace the transcript's, on edited time
+  const words = effectiveWords(clip, transcript.words);
   const pages = buildPages(words, lang, duration);
   // SPEC-080 / SPEC-085 R7: captions keep off the split's faces and the webcam panel or bubble
   const reframe = await readJsonFile(dir.reframe(clipId), ReframeSchema, log);

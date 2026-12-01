@@ -5,12 +5,13 @@ import { join } from "node:path";
 import { mediaUrl } from "@shared/media";
 import { retimeWords } from "@shared/retime";
 import { CandidatesSchema, ClipsSchema, ExportMetaSchema, LoudnessSchema, ReframeSchema, TranscriptSchema } from "@shared/schemas";
-import type { CaptionStylesFile, Clip, ClipEdits, Project, Transcript, Word } from "@shared/schemas";
+import type { CaptionStylesFile, Clip, ClipEdits, MainSegment, Project, Transcript, Word } from "@shared/schemas";
+import { editedDuration, wordsToEdited, wordsToSource } from "@shared/timeMap";
 import type { ClipDetail, ClipPatch, Result } from "@shared/types";
-import { buildPages, clipWords } from "../pipeline/captions/pages";
+import { buildPages, effectiveWords } from "../pipeline/captions/pages";
 import { BUILT_IN_CAPTION_STYLES, resolveCaptionStyle } from "../pipeline/captions/styles";
 import type { Logger } from "../pipeline/log";
-import { applyEdits, clearEdits, projectPaths, readEdits, readJsonFile, readProject, writeEdits } from "../pipeline/project";
+import { applyEdits, clearEdits, commitEdits, historyState, migrateEdits, projectPaths, readEdits, readJsonFile, readProject, stepEdits } from "../pipeline/project";
 import type { EffectiveClip, ProjectPaths } from "../pipeline/project";
 
 type ClipServiceDeps = {
@@ -55,15 +56,16 @@ function createClipService(deps: ClipServiceDeps) {
     if (!listed) return { error: MESSAGES.noClip };
     const transcript = await readJsonFile(paths.transcript, TranscriptSchema, log);
     if (!transcript) return { error: MESSAGES.noTranscript };
-    const edits = await readEdits(paths, clipId, log);
+    const stored = await readEdits(paths, clipId, log);
+    const edits = stored && migrateEdits(stored, listed); // SPEC-210 R1
     return { paths, project, listed, clip: applyEdits(listed, edits), edits, transcript };
   }
 
   async function detail(projectId: string, loaded: Loaded): Promise<ClipDetail> {
     const { paths, project, listed, clip, edits, transcript } = loaded;
     const language = project.language;
-    const duration = clip.end - clip.start;
-    const words = edits?.words ?? clipWords(transcript.words, clip.start, clip.end);
+    const duration = edits ? editedDuration(edits.main) : clip.end - clip.start;
+    const words = effectiveWords(clip, transcript.words);
     const pages = buildPages(words, language, duration);
     const loudness = await readJsonFile(paths.loudness, LoudnessSchema, log);
     const windowSec = loudness?.windowSec ?? 0.5;
@@ -77,6 +79,7 @@ function createClipService(deps: ClipServiceDeps) {
     const files = (meta?.files ?? []).map((file) => ({ presetId: file.presetId, video: mediaUrl(projectId, file.video), thumbnail: mediaUrl(projectId, file.thumbnail) }));
     const renderedAt = meta?.files[0] ? (await stat(join(paths.dir, ...meta.files[0].video.split("/"))).catch(() => undefined))?.mtimeMs : undefined;
     const editedAt = edits ? Date.parse(edits.updatedAt) : undefined;
+    const { canUndo, canRedo } = await historyState(paths, clip.id, log);
     const proxyExists = (await stat(paths.proxy).catch(() => undefined))?.isFile() ?? false;
     const chosenStyle = edits?.captionStyle ?? project.settings.captionStyle;
     const { style } = resolveCaptionStyle(await deps.captionStyles().catch(() => BUILT_IN_CAPTION_STYLES), chosenStyle);
@@ -105,6 +108,8 @@ function createClipService(deps: ClipServiceDeps) {
       gaming: project.settings.contentType === "gaming",
       ...(edits?.status ? { status: edits.status } : {}),
       edited: edits !== undefined,
+      canUndo,
+      canRedo,
       stale: editedAt !== undefined && (renderedAt === undefined || editedAt > renderedAt),
       limits: { minSec: project.settings.minSec, maxSec: project.settings.maxSec, durationSec: transcript.durationSec },
     };
@@ -139,34 +144,33 @@ function createClipService(deps: ClipServiceDeps) {
       if (problem) return { ok: false, message: problem };
     }
 
-    // edited words are on clip time: a moved start shifts them, and words outside the new range go
-    let words: Word[] | undefined = edits?.words;
-    if (words && rangeChanged) {
-      words = words
-        .map((word) => ({ ...word, s: ROUND(word.s + clip.start - start), e: ROUND(word.e + clip.start - start) }))
-        .filter((word) => word.s >= 0 && word.e <= end - start);
-    }
+    // SPEC-210: a trim moves the outer edges of the main track; inner cuts stay
+    const main = moveEdges(edits?.main ?? [{ id: "s1", srcStart: clip.start, srcEnd: clip.end }], start, end);
+    if (!main) return { ok: false, message: MESSAGES.badRange };
+    // edited words are on source time (SPEC-210 R4): a trim only drops the ones now outside the clip
+    let words: Word[] | undefined = edits?.words?.filter((word) => (word.s + word.e) / 2 >= start && (word.s + word.e) / 2 < end);
     // R3: each page's new text is aligned with its old words, so unchanged words keep their times
     if (patch.pageTexts) {
-      const current = words ?? clipWords(loaded.transcript.words, start, end);
-      const pages = buildPages(current, project.language, end - start);
+      const current = effectiveWords({ start, end, edits: { main }, ...(words ? { words: wordsToEdited(main, words) } : {}) }, loaded.transcript.words);
+      const pages = buildPages(current, project.language, editedDuration(main));
       if (patch.pageTexts.length !== pages.length) return { ok: false, message: MESSAGES.pageCount };
       let next = 0;
-      words = pages.flatMap((page, index) => {
+      const edited = pages.flatMap((page, index) => {
         const count = (page.lineWords ?? []).flat().length;
         const old = current.slice(next, next + count);
         next += count;
         return retimeWords(old, (patch.pageTexts?.[index] ?? "").replace(/\n/g, " "), project.language, { start: page.start, end: page.end });
       });
+      words = wordsToSource(main, edited);
     }
 
     // SPEC-085 R10: "project" drops the clip's own face reaction choice
-    const { facecamPlacement: _dropped, ...kept } = edits ?? {};
-    const base = patch.facecamPlacement === "project" ? kept : (edits ?? {});
+    const { facecamPlacement: _dropped, words: _old, ...kept } = carried(edits);
+    const { words: _old2, ...all } = carried(edits);
     const updated: ClipEdits = {
-      ...base,
-      schemaVersion: 1,
-      ...(rangeChanged || edits?.start !== undefined ? { start, end } : {}),
+      ...(patch.facecamPlacement === "project" ? kept : all),
+      schemaVersion: 2,
+      main,
       ...(words ? { words } : {}),
       ...(patch.captionStyle !== undefined ? { captionStyle: patch.captionStyle } : {}),
       ...(patch.layout !== undefined ? { layout: patch.layout } : {}),
@@ -174,9 +178,20 @@ function createClipService(deps: ClipServiceDeps) {
       ...(patch.status !== undefined ? { status: patch.status } : {}),
       updatedAt: now().toISOString(),
     };
-    await writeEdits(paths, clipId, updated);
+    await commitEdits(paths, clipId, edits, updated, now(), log);
     return get(projectId, clipId);
   }
+
+  // SPEC-210 R5: one step back or forward through the clip's history
+  async function step(projectId: string, clipId: string, direction: "undo" | "redo"): Promise<Result<{ clip: ClipDetail }>> {
+    const loaded = await load(projectId, clipId);
+    if ("error" in loaded) return { ok: false, message: loaded.error };
+    await stepEdits(loaded.paths, clipId, direction, log);
+    return get(projectId, clipId);
+  }
+
+  const undo = (projectId: string, clipId: string) => step(projectId, clipId, "undo");
+  const redo = (projectId: string, clipId: string) => step(projectId, clipId, "redo");
 
   // R7: back to the pipeline's version
   async function reset(projectId: string, clipId: string): Promise<Result<{ clip: ClipDetail }>> {
@@ -214,7 +229,26 @@ function createClipService(deps: ClipServiceDeps) {
     return { ok: true, folder, files: copies.length };
   }
 
-  return { get, update, reset, exportClips, load };
+  return { get, update, reset, undo, redo, exportClips, load };
+}
+
+// what a new version keeps from the last one (everything but its identity fields)
+function carried(edits: ClipEdits | undefined): Omit<ClipEdits, "schemaVersion" | "main" | "updatedAt"> {
+  if (!edits) return {};
+  const { schemaVersion: _v, main: _m, updatedAt: _u, ...rest } = edits;
+  return rest;
+}
+
+// SPEC-210 R2: new outer edges; a segment under 0.2 s or out of order is refused
+const MIN_SEGMENT = 0.2;
+function moveEdges(main: MainSegment[], start: number, end: number): MainSegment[] | undefined {
+  const moved = main.map((segment, index) => ({
+    ...segment,
+    srcStart: index === 0 ? start : segment.srcStart,
+    srcEnd: index === main.length - 1 ? end : segment.srcEnd,
+  }));
+  const ordered = moved.every((segment, index) => segment.srcEnd - segment.srcStart >= MIN_SEGMENT - 1e-6 && (index === 0 || segment.srcStart >= (moved[index - 1]?.srcEnd ?? 0) - 1e-6));
+  return ordered ? moved : undefined;
 }
 
 // a project name as a Windows folder name: reserved characters out, NFC kept, no trailing dot/space

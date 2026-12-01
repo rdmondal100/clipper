@@ -1,6 +1,7 @@
 import { countGraphemes, isSentenceEnd, LANGUAGES } from "@shared/languages";
 import type { LanguageCode } from "@shared/languages";
-import type { Word } from "@shared/schemas";
+import type { MainSegment, Word } from "@shared/schemas";
+import { wordsToEdited } from "@shared/timeMap";
 
 const PAUSE_SEC = 0.4; // R3
 const MAX_PAGE_SEC = 2.5; // R3
@@ -14,6 +15,14 @@ function clipWords(words: Word[], start: number, end: number): Word[] {
   return words
     .filter((word) => word.e > start && word.s < end)
     .map((word) => ({ ...word, s: Math.max(0, round3(word.s - start)), e: Math.min(round3(end - start), round3(word.e - start)) }));
+}
+
+// SPEC-210: the clip's caption words on edited time: the user's own, else the transcript's through the main track
+function effectiveWords(clip: { start: number; end: number; words?: Word[]; edits?: { main: MainSegment[] } }, transcriptWords: Word[]): Word[] {
+  if (clip.words) return clip.words;
+  const main = clip.edits?.main;
+  if (main && main.length > 1) return wordsToEdited(main, transcriptWords);
+  return clipWords(transcriptWords, clip.start, clip.end);
 }
 
 function round3(value: number) {
@@ -83,5 +92,5 @@ function buildPages(words: Word[], lang: LanguageCode, clipDuration: number): Pa
   });
 }
 
-export { breakLines, buildPages, clipWords };
+export { breakLines, buildPages, clipWords, effectiveWords };
 export type { Page, PageWord };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ClipEditsSchema, FacecamSettingSchema, ProjectSchema, ReframeSchema } from "./schemas";
+import { FacecamSettingSchema, ProjectSchema, ReframeSchema, StoredClipEditsSchema } from "./schemas";
 
 const PROJECT = {
   schemaVersion: 1,
@@ -14,7 +14,7 @@ const PROJECT = {
 describe("SPEC-085 schemas", () => {
   it("still reads projects, edits and reframe files written before SPEC-085", () => {
     expect(ProjectSchema.safeParse(PROJECT).success).toBe(true);
-    expect(ClipEditsSchema.safeParse({ schemaVersion: 1, layout: "facecam", updatedAt: "2026-11-30T10:15:00.000Z" }).success).toBe(true);
+    expect(StoredClipEditsSchema.safeParse({ schemaVersion: 1, layout: "facecam", updatedAt: "2026-11-30T10:15:00.000Z" }).success).toBe(true);
     const reframe = { schemaVersion: 1, layout: "facecam", sourceWidth: 1920, sourceHeight: 1080, crops: [] };
     expect(ReframeSchema.parse(reframe).placement).toBeUndefined();
   });

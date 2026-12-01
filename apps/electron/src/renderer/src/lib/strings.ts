@@ -198,7 +198,9 @@ const strings = {
     saving: "Saving…",
     saved: "Saved",
     gone: "This clip is gone.",
-    keys: "Space play · J/K/L · I/O set in/out · ←/→ word · ↑/↓ clip · E export · R re-render",
+    keys: "Space play · J/K/L · I/O set in/out · ←/→ word · ↑/↓ clip · E export · R re-render · Ctrl+Z undo",
+    undo: "Undo (Ctrl+Z)",
+    redo: "Redo (Ctrl+Shift+Z)",
   },
 
   stages: {

@@ -26,6 +26,7 @@ const MESSAGES = {
   noEncoder: "ffmpeg can't encode H.264 on this PC. Run \"npm run check:bins\" to check the ffmpeg build.",
   failed: (id: string) => `Rendering clip ${id} failed. See the job log for ffmpeg's message.`,
   diskFull: "Not enough disk space to save the clip.",
+  cuts: (id: string) => `Clip ${id} has cuts inside it; this version can't render those yet. Undo the cuts or reset the clip.`,
 };
 
 function lastLines(text: string) {
@@ -60,6 +61,8 @@ async function runRender(deps: RenderDeps, ctx: StageContext, clipId: string) {
   const listed = clips.clips.find((item) => item.id === clipId);
   const clip = listed && applyEdits(listed, await readEdits(dir, clipId, log)); // SPEC-150: the user's edits win
   if (!clip) throw new Error(MESSAGES.noClip(clipId));
+  // SPEC-210: one range only until SPEC-220's multi-segment render; refusing beats a silent mismatch
+  if ((clip.edits?.main.length ?? 1) > 1) throw new Error(MESSAGES.cuts(clipId));
   const presets = selectPresets(project.settings.presets, deps.presets);
   if (presets.length === 0) throw new Error(MESSAGES.noPresets);
   const encoder = await (deps.chooseEncoder ?? chooseEncoder)(deps.bins.ffmpeg, signal);

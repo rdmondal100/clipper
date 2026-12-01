@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CircleCheck, LoaderCircle } from "lucide-react";
+import { ArrowLeft, CircleCheck, LoaderCircle, Redo2, Undo2 } from "lucide-react";
 import { endAfter, nearestWord, startBefore } from "@shared/trim";
 import type { ClipDetail, ClipPatch } from "@shared/types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -121,6 +121,14 @@ function ReviewPage({ projectId, initialClipId }: { projectId: string; initialCl
     else setError(result.message);
   }
 
+  // SPEC-210 R5: one step through the clip's history, kept by main
+  async function step(direction: "undo" | "redo") {
+    if (!clip) return;
+    const result = await api.invoke(direction === "undo" ? "clip:undo" : "clip:redo", { projectId, clipId: clip.id });
+    if (result.ok) setClips((current) => ({ ...current, [clip.id]: result.clip }));
+    else setError(result.message);
+  }
+
   async function rerender(ids: string[]) {
     if (ids.length === 0) return;
     const result = await api.invoke("clip:rerender", { projectId, clipIds: ids });
@@ -149,7 +157,17 @@ function ReviewPage({ projectId, initialClipId }: { projectId: string; initialCl
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
-      if (target && (target.closest("input, textarea, select, [contenteditable=true]") || event.ctrlKey || event.metaKey || event.altKey)) return;
+      if (target?.closest("input, textarea, select, [contenteditable=true]")) return;
+      // SPEC-210 R8: Ctrl+Z undo, Ctrl+Shift+Z / Ctrl+Y redo
+      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        const ctrlKey = event.key.toLowerCase();
+        if (ctrlKey === "z" || ctrlKey === "y") {
+          event.preventDefault();
+          void step(ctrlKey === "y" || event.shiftKey ? "redo" : "undo");
+        }
+        return;
+      }
+      if (event.altKey) return;
       const video = videoRef.current;
       if (!clip) return;
       const words = clip.nearbyWords;
@@ -197,6 +215,12 @@ function ReviewPage({ projectId, initialClipId }: { projectId: string; initialCl
           {strings.review.back}
         </Button>
         <span className="text-xs text-muted-foreground">{strings.review.keys}</span>
+        <Button variant="ghost" size="icon-sm" aria-label={strings.review.undo} title={strings.review.undo} disabled={!clip?.canUndo} onClick={() => void step("undo")}>
+          <Undo2 />
+        </Button>
+        <Button variant="ghost" size="icon-sm" aria-label={strings.review.redo} title={strings.review.redo} disabled={!clip?.canRedo} onClick={() => void step("redo")}>
+          <Redo2 />
+        </Button>
         <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
           {saving === "saving" ? <LoaderCircle className="size-3 animate-spin" /> : saving === "saved" ? <CircleCheck className="size-3" /> : null}
           {saving === "saving" ? strings.review.saving : saving === "saved" ? strings.review.saved : null}

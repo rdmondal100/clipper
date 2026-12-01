@@ -49,6 +49,8 @@ const RESULT_CHANNELS = new Set<InvokeChannel>([
   "clip:get",
   "clip:update",
   "clip:reset",
+  "clip:undo",
+  "clip:redo",
   "clip:rerender",
   "clip:export",
   "job:start",
@@ -137,6 +139,8 @@ function createHandlers(services: IpcServices): Handlers {
     "clip:get": ({ projectId, clipId }) => services.clips.get(projectId, clipId),
     "clip:update": ({ projectId, clipId, patch }) => services.clips.update(projectId, clipId, patch),
     "clip:reset": ({ projectId, clipId }) => services.clips.reset(projectId, clipId),
+    "clip:undo": ({ projectId, clipId }) => services.clips.undo(projectId, clipId),
+    "clip:redo": ({ projectId, clipId }) => services.clips.redo(projectId, clipId),
     "clip:rerender": ({ projectId, clipIds }) => jobs.enqueue(projectId, { clipIds }),
     "clip:export": ({ projectId, clipIds, folder }) => {
       const row = projects.get(projectId);

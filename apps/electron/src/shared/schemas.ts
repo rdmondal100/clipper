@@ -259,8 +259,8 @@ const ClipsSchema = z.object({
   clips: z.array(ClipSchema),
 });
 
-// SPEC-150: edits/<clipId>.json, the user's changes to one clip; pipeline outputs are never edited
-const ClipEditsSchema = z.object({
+// SPEC-150: the v1 edits file; still read, migrated to v2 on read (SPEC-210 R1)
+const ClipEditsV1Schema = z.object({
   schemaVersion: z.literal(1),
   start: z.number().nonnegative().optional(), // trimmed edges on the source timeline (R2)
   end: z.number().nonnegative().optional(),
@@ -270,6 +270,39 @@ const ClipEditsSchema = z.object({
   facecamPlacement: FacecamChoiceSchema.optional(), // SPEC-085 R2: wins over the project's placement
   status: z.enum(["kept", "discarded"]).optional(), // R10
   updatedAt: z.iso.datetime(),
+});
+
+// SPEC-210 / ADR-0010: one source range on the clip's main track; edited time is their concatenation
+const MainSegmentSchema = z
+  .object({ id: z.string().min(1), srcStart: z.number().nonnegative(), srcEnd: z.number().nonnegative() })
+  .refine((segment) => segment.srcEnd > segment.srcStart, { message: "a segment must end after it starts" });
+
+// SPEC-210: a timed item on a layer track (edited time); later specs extend the item kinds
+const LayerItemSchema = z.object({ id: z.string().min(1), start: z.number().nonnegative(), end: z.number().nonnegative(), z: z.number().int() });
+
+// SPEC-210: edits/<clipId>.json v2, the user's changes to one clip; pipeline outputs are never edited
+const ClipEditsSchema = z.object({
+  schemaVersion: z.literal(2),
+  main: z.array(MainSegmentSchema).min(1),
+  words: z.array(WordSchema).optional(), // edited caption words on the SOURCE timeline, so cuts never lose timing (R4)
+  captionStyle: z.string().optional(),
+  layout: z.enum(["auto", "fill", "split", "fit-blur", "facecam"]).optional(),
+  facecamPlacement: FacecamChoiceSchema.optional(),
+  status: z.enum(["kept", "discarded"]).optional(),
+  tracks: z
+    .object({ text: z.array(LayerItemSchema), image: z.array(LayerItemSchema), broll: z.array(LayerItemSchema), audio: z.array(LayerItemSchema) })
+    .optional(),
+  updatedAt: z.iso.datetime(),
+});
+
+// what may be on disk: either version (R1)
+const StoredClipEditsSchema = z.union([ClipEditsSchema, ClipEditsV1Schema]);
+
+// SPEC-210 R5: edits/<clipId>.history.json; whole documents, small enough that diffs aren't worth it
+const EditHistorySchema = z.object({
+  schemaVersion: z.literal(1),
+  cursor: z.number().int().nonnegative(),
+  entries: z.array(z.object({ at: z.iso.datetime(), before: ClipEditsSchema.nullable(), after: ClipEditsSchema.nullable() })),
 });
 
 // SPEC-080: stages/faces/<clipId>.json, raw detections; reused while model and clip range match
@@ -499,6 +532,10 @@ type Clip = z.infer<typeof ClipSchema>;
 type ExportMeta = z.infer<typeof ExportMetaSchema>;
 type CaptionStyle = z.infer<typeof CaptionStyleSchema>;
 type ClipEdits = z.infer<typeof ClipEditsSchema>;
+type ClipEditsV1 = z.infer<typeof ClipEditsV1Schema>;
+type StoredClipEdits = z.infer<typeof StoredClipEditsSchema>;
+type MainSegment = z.infer<typeof MainSegmentSchema>;
+type EditHistory = z.infer<typeof EditHistorySchema>;
 type CaptionStylesFile = z.infer<typeof CaptionStylesFileSchema>;
 type FacesFile = z.infer<typeof FacesFileSchema>;
 type Reframe = z.infer<typeof ReframeSchema>;
@@ -535,6 +572,10 @@ export {
   EvalRatingKeySchema,
   CaptionStyleSchema,
   ClipEditsSchema,
+  ClipEditsV1Schema,
+  EditHistorySchema,
+  MainSegmentSchema,
+  StoredClipEditsSchema,
   CaptionStylesFileSchema,
   ExportMetaSchema,
   FaceBoxSchema,
@@ -581,6 +622,10 @@ export type {
   EvalRatingKey,
   CaptionStyle,
   ClipEdits,
+  ClipEditsV1,
+  EditHistory,
+  MainSegment,
+  StoredClipEdits,
   CaptionStylesFile,
   ExportMeta,
   FacesFile,
