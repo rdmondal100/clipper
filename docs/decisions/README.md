@@ -14,6 +14,10 @@ supersedes it; don't edit the old one's decision.
 | 0007 | Default models per language | To be written in M1.5 (SPEC-180) |
 | [0008](0008-node-sqlite.md) | Built-in node:sqlite instead of better-sqlite3 + Drizzle | Accepted |
 | [0009](0009-face-detection-onnx-yunet.md) | Face detection with YuNet on onnxruntime-node, inside the pipeline | Accepted |
+| [0010](0010-edit-document-v2.md) | Edit document v2: tracks, time map, history in main | Accepted |
+| [0011](0011-render-plan-and-preview-parity.md) | One render plan drives FFmpeg render and editor preview (libass-wasm) | Proposed |
+| [0012](0012-libraries-brand-kits-campaigns.md) | Library for brand kits, templates, campaigns, assets | Proposed |
+| [0013](0013-licensing-and-updates.md) | Free core + Pro licence, offline-tolerant; signed auto-updates | Proposed |
 
 Template:
 

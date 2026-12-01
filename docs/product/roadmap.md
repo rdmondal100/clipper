@@ -106,3 +106,36 @@ cloud transcription, and the UI says so.
 
 Not a spec yet. 15+ creators (5 per language) use it for 4 weeks. Measure the post rate per
 language, ask about price, decide on pricing and on a Bangla/Hindi UI.
+
+## M7 — Studio (proposed 2026-12-01, awaiting owner approval)
+
+Turns the review editor into a short-form editing studio so clips leave the app ready to post.
+Decisions and research: `product/studio-decisions.md`, ADR-0010 to ADR-0013. All specs below are
+`Draft`; none is `Ready` until the owner approves.
+
+v1 buyer: freelance clippers (volume, speed, batch, campaign rules).
+
+| Spec | Part |
+|---|---|
+| SPEC-205 | Preview parity spike (go/no-go for ADR-0011) |
+| SPEC-210 | Edit document v2, undo/redo, autosave, recovery |
+| SPEC-220 | Render plan + filter_complex render |
+| SPEC-225 | Preview engine + exact frame |
+| SPEC-230 | Timeline editor + silence removal |
+| SPEC-240 | Caption studio |
+| SPEC-250 | Text, hooks and graphics layers |
+| SPEC-260 | Audio tracks, music, ducking |
+| SPEC-265 | Manual crop and zoom override |
+| SPEC-270 | Brand kits, templates, batch apply |
+| SPEC-280 | Campaigns, compliance checker, bulk review |
+| SPEC-290 | Post kit + export queue (+ 1:1, 4:5, 16:9) |
+| SPEC-300 | Performance and reliability hardening |
+| SPEC-310 | Auto-update + signed installer |
+| SPEC-320 | Licensing, free and Pro |
+
+**Exit check:** a clipper takes a 1-hour video to 20 posted-ready clips with a brand kit and a
+campaign, without leaving the app, on an 8 GB PC; preview matches export (parity tests) in bn/en/hi.
+
+After M7 (v1.1+): YouTube upload/scheduling, SFX, B-roll track, filler-word removal, emoji
+captions, natural-language clip search, client workspaces. Later: dubbing module, TikTok/Meta
+posting.
